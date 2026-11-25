@@ -22,9 +22,10 @@ test('products with no inventory preserve unknown costs and remain valid to orde
   assert.equal(formatUnitCost(product.estimatedCost), '—')
   assert.equal(formatCostRange(product), '—')
   const order = {customerId: '', customerName: '客户', name: '订单', signed: '2026-10-17', delivery: '2026-10-18',
-    warehouse: '杭州仓', discount: 0, arrivals: [], payments: [],
+    warehouse: '深圳盐田仓', discount: 0, arrivals: [], payments: [],
     lines: [{id: 'line', productId: product.id, quantity: 1000, price: 0.075, tax: 13}]}
   assert.ok(!products.some(p => p.id === product.id))
   assert.equal(validateOrder(order, [product]), '')
+  order.lines[0].productId = 'missing-product'
   assert.match(validateOrder(order, []), /产品/)
 })

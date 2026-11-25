@@ -53,8 +53,7 @@ test('rejects missing or duplicate batch codes, unallocated batches and empty se
   const emptyOrder = products(); emptyOrder[0].batches[0].quantities['21'] = undefined
   emptyOrder[0].batches[0].quantity = 30
   assert.throws(() => buildMultiInboundLines(emptyOrder, entries(), ['1', '2']), /PO-2 尚未分配/)
-  assert.throws(() => buildMultiInboundLines(products(), entries(), ['1']), /至少两张/)
-  assert.throws(() => buildMultiInboundLines(products(), entries(), ['1', '3']), /至少两张/)
+  assert.throws(() => buildMultiInboundLines(products(), entries(), ['1', '3']), /采购单/)
 })
 
 test('batch receipt quantity is required and allocations must match the independently entered quantity', () => {

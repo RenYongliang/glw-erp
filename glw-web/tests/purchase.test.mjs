@@ -19,7 +19,7 @@ const order = {
   id: 'o1',
   orderStatus: '执行中',
   receiptStatus: '未收货',
-  warehouse: '杭州仓',
+  warehouse: '深圳盐田仓',
   discount: 0.01,
   lines: [
     { id: 'l1', productId: 'p1', quantity: 3, price: 0.1, tax: 13 },
@@ -36,7 +36,7 @@ const state = () => ({
 const receipt = () => ({
   id: 'r1',
   orderId: 'o1',
-  warehouse: '杭州仓',
+  warehouse: '深圳盐田仓',
   lines: [{ lineId: 'l1', arrived: 2, rejected: 1, location: 'HZ-A01',
     batches: [{id: 'b1', dateCode: '2618', lotCode: 'LOT-A', quantity: 2}] }],
   quality: '存在不合格品',

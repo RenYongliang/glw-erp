@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { products, legacyPurchaseProductIds, validateOrder, purchaseSupplierName, purchaseContact, purchasePhone, orderTotals } from '../src/domain/purchase.ts'
 
-const order = () => ({id:'new-order',code:'',name:'新供应商-采购订单',supplierId:'',supplierName:'新供应商',contact:'联系人',phone:'13800138000',signed:'2026-09-27',delivery:'',owner:'张睿',department:'采购部',warehouse:'杭州仓',address:'',discount:0,lines:[{id:'l1',productId:products[0].id,quantity:3,price:10,tax:13,delivery:'2026-12-20',remark:'独立包装'},{id:'l2',productId:products[1].id,quantity:2,price:20,tax:13,delivery:'2026-12-25',remark:''}],arrivals:[],payments:[],attachments:[],term:'月结30天',status:'待审批',reason:'',approver:'',approvedAt:''})
+const order = () => ({id:'new-order',code:'',name:'新供应商-采购订单',supplierId:'',supplierName:'新供应商',contact:'联系人',phone:'13800138000',signed:'2026-09-27',delivery:'',owner:'张睿',department:'采购部',warehouse:'深圳盐田仓',address:'',discount:0,lines:[{id:'l1',productId:products[0].id,quantity:3,price:10,tax:13,delivery:'2026-12-20',remark:'独立包装'},{id:'l2',productId:products[1].id,quantity:2,price:20,tax:13,delivery:'2026-12-25',remark:''}],arrivals:[],payments:[],attachments:[],term:'月结30天',status:'待审批',reason:'',approver:'',approvedAt:''})
 test('unregistered supplier and per-line dates persist without a hidden order delivery field',()=>{
  const o=JSON.parse(JSON.stringify(order()))
  assert.equal(validateOrder(o),'')
