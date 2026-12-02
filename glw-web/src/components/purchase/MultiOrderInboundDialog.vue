@@ -216,7 +216,7 @@ async function save() {
     saving.value = false
   }
 }
-async function close() {
+async function close(done?: () => void) {
   if (saving.value) return
   if (dirty.value) {
     try {
@@ -229,6 +229,7 @@ async function close() {
       return
     }
   }
+  done?.()
   emit('close')
 }
 function onConfirmChange(value: boolean | string | number) {
@@ -563,7 +564,7 @@ async function selectPhotos(files: File[]) {
       ><span class="multi-footer-total"
         >{{ products.length }} 个产品 · {{ orderIds.length }} 张采购单 ·
         <b>{{ quantity.toLocaleString('zh-CN') }}</b> 件</span
-      ><el-button :disabled="saving" @click="close">取消</el-button
+      ><el-button :disabled="saving" @click="close()">取消</el-button
       ><el-button
         type="primary"
         :disabled="orderIds.length < 1 || !products.length"

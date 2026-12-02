@@ -299,7 +299,7 @@ async function removePhoto(photo: PurchaseReceipt['photos'][number]) {
 onMounted(() => {
   if (view) void load()
 })
-async function close() {
+async function close(done?: () => void) {
   if (!view && dirty.value && !saving.value) {
     try {
       await ElMessageBox.confirm('关闭后将丢失本次填写内容，是否继续？', '关闭入库单', {
@@ -311,7 +311,9 @@ async function close() {
       return
     }
   }
-  if (!saving.value) emit('close')
+  if (saving.value) return
+  done?.()
+  emit('close')
 }
 async function save() {
   if (orders.value.length < 1) return ElMessage.warning('请选择采购单')
@@ -591,7 +593,7 @@ async function save() {
       </section>
     </div>
     <template #footer
-      ><el-button :disabled="saving" @click="close">{{ view ? '关闭' : '取消' }}</el-button
+      ><el-button :disabled="saving" @click="close()">{{ view ? '关闭' : '取消' }}</el-button
       ><el-button
         v-if="!view"
         type="primary"

@@ -17,6 +17,25 @@ import {
 let purchaseOrderCode = ''
 let salesOrderCode = ''
 
+test('入库弹窗全屏后仍能取消退出', async ({ page }) => {
+  await login(page)
+  await page.goto('/purchase/receipts')
+  await page.getByRole('button', { name: '添加', exact: true }).click()
+  const dialog = page.locator('.el-dialog').filter({ hasText: '新增入库' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '切换全屏', exact: true }).click()
+  await expect(dialog).toHaveClass(/is-fullscreen/)
+  await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(dialog).toBeHidden({ timeout: 15_000 })
+
+  await page.getByRole('button', { name: '添加', exact: true }).click()
+  const reopened = page.locator('.el-dialog').filter({ hasText: '新增入库' })
+  await reopened.getByRole('button', { name: '切换全屏', exact: true }).click()
+  await reopened.getByRole('button', { name: '关闭此对话框', exact: true }).click()
+  await expect(reopened).toBeHidden({ timeout: 15_000 })
+})
+
 test.describe.serial('采购到入库核心流程', () => {
   test('采购下单，同一采购单分两次入库，生成应付', async ({ page }) => {
     await login(page)

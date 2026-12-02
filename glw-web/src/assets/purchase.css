@@ -297,9 +297,21 @@
 }
 .purchase-dialog.is-fullscreen {
   max-width: 100vw;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.purchase-dialog.is-fullscreen .el-dialog__header,
+.purchase-dialog.is-fullscreen .el-dialog__footer {
+  flex: 0 0 auto;
 }
 .purchase-dialog.is-fullscreen .el-dialog__body {
-  max-height: calc(100vh - 135px);
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
 }
 .purchase-dialog .el-dialog__footer {
   padding: 12px 24px;
