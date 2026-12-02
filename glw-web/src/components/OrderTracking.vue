@@ -99,6 +99,8 @@ const rows = computed(() =>
 type Row = (typeof rows.value)[number]
 const money = (value: number) =>
   value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const unitPrice = (value: number) =>
+  value.toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 const totals = computed(() =>
   filtered.value
     .flatMap((order) => order.lines.map((line) => amounts(order, line)))
@@ -281,7 +283,7 @@ function save() {
             label="数量"
             width="65"
           /><el-table-column label="单价/元" min-width="100"
-            ><template #default="{ row }">{{ money(row.price) }}</template></el-table-column
+            ><template #default="{ row }">{{ unitPrice(row.price) }}</template></el-table-column
           ><el-table-column label="订单金额/元" min-width="120"
             ><template #default="{ row }">{{
               money(row.quantity * row.price)

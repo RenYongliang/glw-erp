@@ -41,6 +41,7 @@ import {
   purchasePhone,
   products,
   money,
+  unitPrice,
   today,
   orderTotals,
   receiptTotals,
@@ -254,7 +255,7 @@ function productCells(order: PurchaseOrder, key: string, receipt?: PurchaseRecei
   const totals = orderTotals(order)
   return order.lines.flatMap((l, i) => {
     if (receipt && !receipt.lines.some(line => line.lineId === l.id)) return []
-    const cells: Record<string, string> = { brands: l.brand || '', productNames: l.model || '', models: l.packaging || '', quantities: String(l.quantity), pendingDelivery: String(pendingDeliveryQuantity(order, l, store.state.receipts)), received: receipt ? String(receiptLineQuantity(receipt, l.id)) : '—', taxes: `${l.tax}%`, prices: money(l.price), amounts: money(l.amount ?? totals.details[i]?.total ?? 0), deliveries: l.delivery ?? order.delivery, remarks: l.remark || '—' }
+    const cells: Record<string, string> = { brands: l.brand || '', productNames: l.model || '', models: l.packaging || '', quantities: String(l.quantity), pendingDelivery: String(pendingDeliveryQuantity(order, l, store.state.receipts)), received: receipt ? String(receiptLineQuantity(receipt, l.id)) : '—', taxes: `${l.tax}%`, prices: unitPrice(l.price), amounts: money(l.amount ?? totals.details[i]?.total ?? 0), deliveries: l.delivery ?? order.delivery, remarks: l.remark || '—' }
     return cells[key] || '—'
   })
 }

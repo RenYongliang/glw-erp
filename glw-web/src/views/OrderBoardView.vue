@@ -11,6 +11,7 @@ import {
   orderMetric,
   executionTag,
   money,
+  unitPrice,
   type BoardKind,
   type BoardOrder,
   type ExecutionLine,
@@ -612,7 +613,7 @@ function exportCsv() {
                 :label="purchase ? '采购单价/元' : '实际售价/元'"
                 width="120"
                 align="right"
-                ><template #default="{ row }">{{ money(row.price) }}</template></el-table-column
+                ><template #default="{ row }">{{ unitPrice(row.price) }}</template></el-table-column
               ><el-table-column
                 prop="amount"
                 :label="purchase ? '产品采购总价/元' : '实际售价合计/元'"
@@ -643,7 +644,7 @@ function exportCsv() {
               <el-table-column align="left" header-align="left" prop="product" label="型号" min-width="85" show-overflow-tooltip />
               <el-table-column align="left" header-align="left" prop="package" label="封装" width="160" show-overflow-tooltip />
               <el-table-column align="left" header-align="left" prop="price" label="单价" min-width="50"
-                ><template #default="{ row }">{{ money(row.price) }}</template></el-table-column
+                ><template #default="{ row }">{{ unitPrice(row.price) }}</template></el-table-column
               >
               <el-table-column align="left" header-align="left" prop="quantity" label="数量" min-width="50" />
               <el-table-column align="left" header-align="left" prop="amount" label="金额" min-width="72"
@@ -771,7 +772,7 @@ function exportCsv() {
               :label="`${prefix}数量`"
               min-width="90"
             /><el-table-column :label="purchase ? '采购单价/元' : '实际售价/元'" min-width="120"
-              ><template #default="{ row }">{{ money(row.price) }}</template></el-table-column
+              ><template #default="{ row }">{{ unitPrice(row.price) }}</template></el-table-column
             ><el-table-column
               :label="purchase ? '产品采购总价/元' : '实际售价合计/元'"
               min-width="145"
@@ -795,7 +796,7 @@ function exportCsv() {
             <el-table-column prop="product" label="型号" min-width="85" show-overflow-tooltip />
             <el-table-column prop="package" label="封装" width="160" show-overflow-tooltip />
             <el-table-column label="单价" min-width="120" align="right"
-              ><template #default="{ row }">{{ money(row.price) }}</template></el-table-column
+              ><template #default="{ row }">{{ unitPrice(row.price) }}</template></el-table-column
             >
             <el-table-column prop="quantity" label="数量" min-width="90" align="right" />
             <el-table-column label="金额" min-width="145" align="right"

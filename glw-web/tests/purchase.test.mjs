@@ -14,6 +14,7 @@ import {
   returnableQuantity,
   chineseMoney,
   nextPurchaseCode,
+  unitPrice,
 } from '../src/domain/purchase.ts'
 const order = {
   id: 'o1',
@@ -235,4 +236,9 @@ test('document numbers skip existing sequences and amount uppercase handles grou
     [12.05, '壹拾贰元零伍分'],
   ])
     assert.equal(chineseMoney(n), s)
+})
+
+test('unit prices keep four decimal places', () => {
+  assert.equal(unitPrice(0.075), '0.0750')
+  assert.equal(unitPrice(0.45), '0.4500')
 })

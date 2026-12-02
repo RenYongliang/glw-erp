@@ -48,6 +48,8 @@ export const boardData: Record<BoardKind, { orders: BoardOrder[]; execution: Exe
   source
 export const money = (value: number) =>
   value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const unitPrice = (value: number) =>
+  value.toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 // The source template sums product purchase amounts but sales order amounts.
 export const orderMetric = (order: BoardOrder, kind: BoardKind) =>
   kind === 'purchase' ? order.lines.reduce((sum, line) => sum + line.amount, 0) : order.amount

@@ -226,6 +226,8 @@ export const legacyPurchaseProductIds: Record<string, string> = Object.fromEntri
 export const warehouses = ['深圳盐田仓']
 export const money = (n: number) =>
   n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const unitPrice = (n: number) =>
+  n.toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 export const roundMoney = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 export const today = () => {
   const d = new Date()
