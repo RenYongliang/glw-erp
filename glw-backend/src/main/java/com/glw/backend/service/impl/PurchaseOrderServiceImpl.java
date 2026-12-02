@@ -11,6 +11,7 @@ import com.glw.backend.mapper.PurchaseOrderMapper;
 import com.glw.backend.mapper.InboundOrderItemAllocMapper;
 import com.glw.backend.mapper.ProductMapper;
 import com.glw.backend.mapper.SupplierMapper;
+import com.glw.backend.mapper.SupplierProductMapper;
 import com.glw.backend.model.entity.InboundOrderItemAlloc;
 import com.glw.backend.model.entity.Product;
 import com.glw.backend.model.entity.Supplier;
@@ -19,6 +20,7 @@ import com.glw.backend.model.dto.PurchaseOrderItemCreateDTO;
 import com.glw.backend.model.dto.PurchaseOrderPageDTO;
 import com.glw.backend.model.entity.PurchaseOrder;
 import com.glw.backend.model.entity.PurchaseOrderItem;
+import com.glw.backend.model.entity.SupplierProduct;
 import com.glw.backend.model.enums.PurchaseOrderStatus;
 import com.glw.backend.model.enums.PurchasePaymentStatus;
 import com.glw.backend.model.enums.PurchaseReceiptStatus;
@@ -58,6 +60,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     private final InboundOrderItemAllocMapper inboundOrderItemAllocMapper;
     private final SupplierMapper supplierMapper;
     private final ProductMapper productMapper;
+    private final SupplierProductMapper supplierProductMapper;
     private final DocumentNumberService documentNumberService;
     private final com.glw.backend.mapper.FinanceOrderStatusMapper financeMapper;
 
@@ -76,7 +79,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     @Transactional(rollbackFor = Exception.class)
     public PurchaseOrderVO createPurchaseOrder(PurchaseOrderCreateDTO createDTO) {
         Supplier supplier = requireSupplier(createDTO.getSupplierId());
-        Map<Long, Product> products = requireProducts(createDTO.getItems());
+        Map<Long, Product> products = requireProducts(createDTO.getItems(), supplier.getId());
         LocalDateTime orderTime = parseOrderTime(createDTO.getOrderTime(), LocalDateTime.now());
 
         PurchaseOrder order = new PurchaseOrder();
@@ -117,7 +120,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             throw new BusinessException(ErrorCode.CONFLICT, "采购订单已有收付款记录，不能修改金额或产品明细");
 
         Supplier supplier = requireSupplier(createDTO.getSupplierId());
-        Map<Long, Product> products = requireProducts(createDTO.getItems());
+        Map<Long, Product> products = requireProducts(createDTO.getItems(), supplier.getId());
         LocalDateTime orderTime = parseOrderTime(createDTO.getOrderTime(), order.getOrderTime());
 
         order.setOrderTime(orderTime);
@@ -170,7 +173,8 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         return supplier;
     }
 
-    private Map<Long, Product> requireProducts(List<PurchaseOrderItemCreateDTO> items) {
+    private Map<Long, Product> requireProducts(
+            List<PurchaseOrderItemCreateDTO> items, Long supplierId) {
         List<Long> productIds = items.stream().map(PurchaseOrderItemCreateDTO::getProductId).distinct().toList();
         if (productIds.size() != items.size())
             throw new BusinessException(ErrorCode.BAD_REQUEST, "同一采购订单中产品不可重复");
@@ -180,6 +184,13 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             if (!products.containsKey(productId))
                 throw new BusinessException(ErrorCode.NOT_FOUND, "采购产品不存在或已删除");
         }
+        // 产品主数据与供应商解耦后，采购必须校验 supplier_product 供货关系。
+        List<SupplierProduct> links = supplierProductMapper.selectList(
+                Wrappers.<SupplierProduct>lambdaQuery()
+                        .eq(SupplierProduct::getSupplierId, supplierId)
+                        .in(SupplierProduct::getProductId, productIds));
+        if (links.size() != productIds.size())
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所选产品不属于该供应商");
         return products;
     }
 

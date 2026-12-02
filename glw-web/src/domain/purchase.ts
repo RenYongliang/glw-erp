@@ -9,7 +9,8 @@ export interface Product {
   id: string
   name: string
   code: string
-  supplierId?: string
+  /** 可供货的供应商；产品主数据与供应商解耦后由 supplier_product 提供。 */
+  supplierIds?: string[]
   brand: string
   model: string
   packaging?: string

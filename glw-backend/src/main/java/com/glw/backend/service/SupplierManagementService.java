@@ -13,8 +13,10 @@ import com.glw.backend.mapper.ProductMapper;
 import com.glw.backend.mapper.PurchaseOrderMapper;
 import com.glw.backend.mapper.SupplierBrandMapper;
 import com.glw.backend.mapper.SupplierMapper;
+import com.glw.backend.mapper.SupplierProductMapper;
 import com.glw.backend.model.dto.PageDTO;
 import com.glw.backend.model.dto.SupplierBrandSaveDTO;
+import com.glw.backend.model.dto.SupplierProductSaveDTO;
 import com.glw.backend.model.dto.SupplierSaveDTO;
 import com.glw.backend.model.entity.Brand;
 import com.glw.backend.model.entity.FinOpenItem;
@@ -24,8 +26,10 @@ import com.glw.backend.model.entity.Product;
 import com.glw.backend.model.entity.PurchaseOrder;
 import com.glw.backend.model.entity.Supplier;
 import com.glw.backend.model.entity.SupplierBrand;
+import com.glw.backend.model.entity.SupplierProduct;
 import com.glw.backend.model.vo.SupplierBrandVO;
 import com.glw.backend.model.vo.SupplierOptionVO;
+import com.glw.backend.model.vo.SupplierProductVO;
 import com.glw.backend.model.vo.SupplierVO;
 import lombok.AllArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -37,13 +41,15 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
  * 供应商主数据：供应商、供应商品牌。
  *
  * <p>品牌主数据在 {@code brand}，供应商与品牌通过 {@code supplier_brand} 多对多关联；
- * 删除供应商时先校验产品、采购、入库和应付记录，没有引用才连品牌关联一起删除。
+ * 产品通过 {@code supplier_product} 关联供应商。删除供应商时先校验采购、入库和应付记录，
+ * 没有引用才连同品牌、商品关联一起删除。
  */
 @Service
 @Profile("!mock")
@@ -51,6 +57,7 @@ import java.util.stream.Collectors;
 public class SupplierManagementService {
     private final SupplierMapper suppliers;
     private final SupplierBrandMapper supplierBrands;
+    private final SupplierProductMapper supplierProducts;
     private final BrandMapper brands;
     private final ProductMapper products;
     private final PurchaseOrderMapper purchaseOrders;
@@ -125,8 +132,6 @@ public class SupplierManagementService {
     public void deleteSupplier(Long id, Integer version) {
         requireSupplier(id);
         requireVersion(version);
-        if (products.selectCount(new LambdaQueryWrapper<Product>().eq(Product::getSupplierId, id)) > 0)
-            throw new BusinessException(ErrorCode.CONFLICT, "供应商已有产品，不能删除");
         if (purchaseOrders.selectCount(new LambdaQueryWrapper<PurchaseOrder>()
                 .eq(PurchaseOrder::getSupplierId, id)) > 0)
             throw new BusinessException(ErrorCode.CONFLICT, "供应商已有采购订单，不能删除");
@@ -140,6 +145,8 @@ public class SupplierManagementService {
             throw new BusinessException(ErrorCode.CONFLICT, "供应商已有应付记录，不能删除");
         supplierBrands.delete(new LambdaQueryWrapper<SupplierBrand>()
                 .eq(SupplierBrand::getSupplierId, id));
+        supplierProducts.delete(new LambdaQueryWrapper<SupplierProduct>()
+                .eq(SupplierProduct::getSupplierId, id));
         requireChanged(suppliers.delete(new LambdaQueryWrapper<Supplier>()
                 .eq(Supplier::getId, id).eq(Supplier::getVersion, version)));
     }
@@ -213,6 +220,99 @@ public class SupplierManagementService {
         requireVersion(version);
         requireChanged(supplierBrands.delete(new LambdaQueryWrapper<SupplierBrand>()
                 .eq(SupplierBrand::getId, id).eq(SupplierBrand::getVersion, version)));
+    }
+
+    /** 供应商商品列表：供应商维度维护其可供货的产品。 */
+    public List<SupplierProductVO> products(Long supplierId, String keyword) {
+        List<SupplierProduct> links = supplierProducts.selectList(
+                new LambdaQueryWrapper<SupplierProduct>()
+                        .eq(supplierId != null, SupplierProduct::getSupplierId, supplierId)
+                        .orderByAsc(SupplierProduct::getId));
+        if (links.isEmpty()) return List.of();
+        Map<Long, Supplier> supplierMap = suppliers.selectByIds(links.stream()
+                        .map(SupplierProduct::getSupplierId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Supplier::getId, supplier -> supplier));
+        Map<Long, Product> productMap = products.selectByIds(links.stream()
+                        .map(SupplierProduct::getProductId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Product::getId, product -> product));
+        String search = normalize(keyword);
+        String lower = search == null ? null : search.toLowerCase();
+        return links.stream().map(link -> {
+                    Supplier supplier = supplierMap.get(link.getSupplierId());
+                    Product product = productMap.get(link.getProductId());
+                    if (supplier == null || product == null) return null;
+                    if (lower != null && !String.join(" ",
+                            text(supplier.getName()), text(supplier.getShortName()),
+                            text(product.getBrand()), text(product.getPartNo()),
+                            text(product.getPackageType()), text(product.getDescription()),
+                            text(link.getSupplierPartNo())).toLowerCase().contains(lower))
+                        return null;
+                    return toSupplierProductVO(link, supplier, product);
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Transactional
+    public SupplierProductVO saveProduct(SupplierProductSaveDTO input) {
+        Supplier supplier = suppliers.selectById(input.getSupplierId());
+        if (supplier == null) throw new BusinessException(ErrorCode.NOT_FOUND, "供应商不存在");
+        if (!Boolean.TRUE.equals(supplier.getEnabled()))
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "供应商已停用");
+        Product product = products.selectById(input.getProductId());
+        if (product == null) throw new BusinessException(ErrorCode.NOT_FOUND, "产品不存在");
+        if (supplierBrands.selectCount(new LambdaQueryWrapper<SupplierBrand>()
+                .eq(SupplierBrand::getSupplierId, supplier.getId())
+                .eq(SupplierBrand::getBrandId, product.getBrandId())) == 0)
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该供应商未关联此品牌，请先维护供应商品牌");
+        if (supplierProducts.selectCount(new LambdaQueryWrapper<SupplierProduct>()
+                .eq(SupplierProduct::getSupplierId, supplier.getId())
+                .eq(SupplierProduct::getProductId, product.getId())) > 0)
+            throw new BusinessException(ErrorCode.CONFLICT, "该供应商已关联此产品");
+        // 产品的第一条供货关系默认主供。
+        boolean primary = supplierProducts.selectCount(new LambdaQueryWrapper<SupplierProduct>()
+                .eq(SupplierProduct::getProductId, product.getId())) == 0;
+        SupplierProduct link = new SupplierProduct();
+        link.setSupplierId(supplier.getId());
+        link.setProductId(product.getId());
+        link.setSupplierPartNo(normalize(input.getSupplierPartNo()));
+        link.setIsPrimary(primary);
+        link.setVersion(0);
+        supplierProducts.insert(link);
+        return toSupplierProductVO(link, supplier, product);
+    }
+
+    @Transactional
+    public void deleteProduct(Long id, Integer version) {
+        SupplierProduct link = supplierProducts.selectById(id);
+        if (link == null) throw new BusinessException(ErrorCode.NOT_FOUND, "供应商商品不存在");
+        requireVersion(version);
+        requireChanged(supplierProducts.delete(new LambdaQueryWrapper<SupplierProduct>()
+                .eq(SupplierProduct::getId, id).eq(SupplierProduct::getVersion, version)));
+        // 删除主供后，把剩余最早的一条供货关系转为主供。
+        if (Boolean.TRUE.equals(link.getIsPrimary())) {
+            SupplierProduct next = supplierProducts.selectOne(
+                    new LambdaQueryWrapper<SupplierProduct>()
+                            .eq(SupplierProduct::getProductId, link.getProductId())
+                            .orderByAsc(SupplierProduct::getId)
+                            .last("LIMIT 1"));
+            if (next != null)
+                supplierProducts.update(null, new LambdaUpdateWrapper<SupplierProduct>()
+                        .eq(SupplierProduct::getId, next.getId())
+                        .set(SupplierProduct::getIsPrimary, true));
+        }
+    }
+
+    private static SupplierProductVO toSupplierProductVO(
+            SupplierProduct link, Supplier supplier, Product product) {
+        return new SupplierProductVO(link.getId(), supplier.getId(), supplier.getName(),
+                product.getId(), product.getBrand(), product.getPartNo(), product.getPackageType(),
+                product.getDescription(), product.getMpq(), link.getSupplierPartNo(),
+                link.getIsPrimary(), link.getVersion());
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
     }
 
     private Map<Long, List<String>> brandsFor(Collection<Long> supplierIds) {

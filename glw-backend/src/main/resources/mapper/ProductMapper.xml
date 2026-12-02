@@ -3,11 +3,12 @@
 <mapper namespace="com.glw.backend.mapper.ProductMapper">
     <resultMap id="BaseResultMap" type="com.glw.backend.model.entity.Product">
         <id column="id" property="id" jdbcType="BIGINT"/>
-        <result column="supplier_id" property="supplierId" jdbcType="BIGINT"/>
         <result column="brand_id" property="brandId" jdbcType="BIGINT"/>
         <result column="brand" property="brand" jdbcType="VARCHAR"/>
         <result column="part_no" property="partNo" jdbcType="VARCHAR"/>
         <result column="package_type" property="packageType" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="mpq" property="mpq" jdbcType="INTEGER"/>
         <result column="version" property="version" jdbcType="INTEGER"/>
         <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
         <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
@@ -16,10 +17,10 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        `id`, `supplier_id`, `brand_id`, `brand`, `part_no`, `package_type`, `version`, `created_at`, `updated_at`, `created_by`, `updated_by`
+        `id`, `brand_id`, `brand`, `part_no`, `package_type`, `description`, `mpq`, `version`, `created_at`, `updated_at`, `created_by`, `updated_by`
     </sql>
     <select id="selectOptions" resultType="com.glw.backend.model.vo.ProductOptionVO">
-        SELECT p.id, p.supplier_id, p.brand, p.part_no, p.package_type,
+        SELECT p.id, p.brand_id, p.brand, p.part_no, p.package_type, p.description, p.mpq, p.version,
                COALESCE(SUM(i.quantity), 0) AS stock_quantity,
                ROUND(SUM(i.unit_cost * i.quantity) / NULLIF(SUM(i.quantity), 0), 4) AS estimated_cost,
                MIN(i.unit_cost) AS min_cost, MAX(i.unit_cost) AS max_cost
@@ -28,10 +29,12 @@
         <where>
             <if test="keyword != null and keyword != ''">
                 (LOCATE(#{keyword}, p.brand) > 0 OR LOCATE(#{keyword}, p.part_no) > 0
-                 OR LOCATE(#{keyword}, p.package_type) > 0 OR CAST(p.id AS CHAR) = #{keyword})
+                 OR LOCATE(#{keyword}, p.package_type) > 0
+                 OR LOCATE(#{keyword}, p.description) > 0
+                 OR CAST(p.id AS CHAR) = #{keyword})
             </if>
         </where>
-        GROUP BY p.id, p.supplier_id, p.brand, p.part_no, p.package_type
+        GROUP BY p.id, p.brand_id, p.brand, p.part_no, p.package_type, p.description, p.mpq, p.version
         ORDER BY p.id
     </select>
     <select id="selectCostBatches" resultType="com.glw.backend.model.vo.ProductCostBatchVO">

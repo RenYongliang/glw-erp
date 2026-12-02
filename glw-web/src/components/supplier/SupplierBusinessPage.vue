@@ -6,23 +6,32 @@ import { Plus, Search, Refresh, Edit, Delete, Document } from '@element-plus/ico
 import {
   fetchSuppliers,
   fetchSupplierBrands,
+  fetchSupplierProducts,
   saveSupplier,
   saveSupplierBrand,
+  saveSupplierProduct,
   deleteSupplierRecord,
   deleteSupplierBrand,
+  deleteSupplierProduct,
   type SupplierRecord,
   type SupplierBrandRecord,
+  type SupplierProductRecord,
 } from '../../services/supplierApi'
 import { fetchBrandOptions, type BrandOption } from '../../services/brandApi'
+import { fetchAllProducts, type ProductRow } from '../../services/productApi'
 import '../../assets/purchase.css'
 
-const props = defineProps<{ kind: 'suppliers' | 'brands' }>()
+const props = defineProps<{ kind: 'suppliers' | 'brands' | 'products' }>()
 const route = useRoute()
 const router = useRouter()
 const isSupplier = computed(() => props.kind === 'suppliers')
+const isBrand = computed(() => props.kind === 'brands')
+const isProduct = computed(() => props.kind === 'products')
 
 const suppliers = ref<SupplierRecord[]>([])
 const brands = ref<SupplierBrandRecord[]>([])
+const supplierProducts = ref<SupplierProductRecord[]>([])
+const productOptions = ref<ProductRow[]>([])
 const brandOptions = ref<BrandOption[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -31,7 +40,9 @@ const enabledFilter = ref('')
 const supplierFilter = ref<number>()
 const page = ref(1)
 const pageSize = ref(20)
-const title = computed(() => (isSupplier.value ? '供应商' : '供应商品牌'))
+const title = computed(() =>
+  isSupplier.value ? '供应商' : isBrand.value ? '供应商品牌' : '供应商商品',
+)
 
 const categoryOptions = ['原厂', '代理商', '贸易商', '其他']
 const enabledOptions = [
@@ -63,10 +74,19 @@ const filtered = computed(() => {
           .toLowerCase()
           .includes(query),
     )
-  return brands.value.filter(
+  if (isBrand.value)
+    return brands.value.filter(
+      (row) =>
+        (!supplierFilter.value || row.supplierId === supplierFilter.value) &&
+        [row.supplierName, row.brandName, row.remark].join(' ').toLowerCase().includes(query),
+    )
+  return supplierProducts.value.filter(
     (row) =>
       (!supplierFilter.value || row.supplierId === supplierFilter.value) &&
-      [row.supplierName, row.brandName, row.remark].join(' ').toLowerCase().includes(query),
+      [row.supplierName, row.brand, row.partNo, row.packageType, row.description, row.supplierPartNo]
+        .join(' ')
+        .toLowerCase()
+        .includes(query),
   )
 })
 const pageRows = computed(() =>
@@ -80,14 +100,19 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [supplierRows, brandRows, brandOptionRows] = await Promise.all([
-      fetchSuppliers(),
-      isSupplier.value ? Promise.resolve([] as SupplierBrandRecord[]) : fetchSupplierBrands(),
-      fetchBrandOptions(),
-    ])
+    const [supplierRows, brandRows, productRows, brandOptionRows, productOptionRows] =
+      await Promise.all([
+        fetchSuppliers(),
+        isBrand.value ? fetchSupplierBrands() : Promise.resolve([] as SupplierBrandRecord[]),
+        isProduct.value ? fetchSupplierProducts() : Promise.resolve([] as SupplierProductRecord[]),
+        isBrand.value ? fetchBrandOptions() : Promise.resolve([] as BrandOption[]),
+        isProduct.value ? fetchAllProducts() : Promise.resolve([] as ProductRow[]),
+      ])
     suppliers.value = supplierRows
     brands.value = brandRows
+    supplierProducts.value = productRows
     brandOptions.value = brandOptionRows
+    productOptions.value = productOptionRows
     page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / pageSize.value)))
   } catch (e) {
     error.value = (e as Error).message
@@ -139,21 +164,39 @@ const brandDraft = ref({
   brandId: undefined as number | undefined,
   remark: '',
 })
+const productDraft = ref({
+  supplierId: undefined as number | undefined,
+  productId: undefined as number | undefined,
+  supplierPartNo: '',
+})
+const productBrandIds = ref<number[]>([])
+const availableProductOptions = computed(() =>
+  productOptions.value.filter(
+    (product) => !productBrandIds.value.length || productBrandIds.value.includes(product.brandId),
+  ),
+)
 const editorTitle = computed(() =>
   isSupplier.value
     ? `${editingId.value ? '编辑' : '新增'}供应商`
-    : `${editingId.value ? '编辑' : '新增'}品牌关联`,
+    : isBrand.value
+      ? `${editingId.value ? '编辑' : '新增'}品牌关联`
+      : '关联产品',
 )
-const rules = computed(() =>
-  isSupplier.value
-    ? {
-        name: [{ required: true, whitespace: true, message: '请填写供应商名称', trigger: 'blur' }],
-      }
-    : {
-        supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
-        brandId: [{ required: true, message: '请选择品牌', trigger: 'change' }],
-      },
-)
+const rules = computed(() => {
+  if (isSupplier.value)
+    return {
+      name: [{ required: true, whitespace: true, message: '请填写供应商名称', trigger: 'blur' }],
+    }
+  if (isBrand.value)
+    return {
+      supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
+      brandId: [{ required: true, message: '请选择品牌', trigger: 'change' }],
+    }
+  return {
+    supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
+    productId: [{ required: true, message: '请选择产品', trigger: 'change' }],
+  }
+})
 
 function openSupplier(row?: SupplierRecord) {
   editingId.value = row?.id
@@ -189,9 +232,30 @@ function openBrand(row?: SupplierBrandRecord, supplierId?: number) {
   editor.value = true
   void nextTick(() => form.value?.clearValidate())
 }
+async function openProduct(supplierId?: number) {
+  productDraft.value = {
+    supplierId: supplierId ?? supplierFilter.value,
+    productId: undefined,
+    supplierPartNo: '',
+  }
+  editor.value = true
+  void nextTick(() => form.value?.clearValidate())
+  if (!productOptions.value.length) void load()
+  await loadProductBrands(productDraft.value.supplierId)
+}
+async function loadProductBrands(supplierId?: number) {
+  productDraft.value.productId = undefined
+  productBrandIds.value = []
+  if (supplierId == null) return
+  try {
+    productBrandIds.value = (await fetchSupplierBrands(supplierId)).map((row) => row.brandId)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '供应商品牌加载失败')
+  }
+}
 function openRecord(row?: SupplierRecord | SupplierBrandRecord) {
   if (isSupplier.value) openSupplier(row as SupplierRecord | undefined)
-  else openBrand(row as SupplierBrandRecord | undefined)
+  else if (isBrand.value) openBrand(row as SupplierBrandRecord | undefined)
 }
 function manageBrands(row: SupplierRecord) {
   void router.push({ path: '/supplier-brands', query: { supplierId: String(row.id) } })
@@ -205,7 +269,7 @@ async function submit() {
         { ...supplierDraft.value, name: supplierDraft.value.name.trim(), version: version.value },
         editingId.value,
       )
-    else
+    else if (isBrand.value)
       await saveSupplierBrand(
         {
           ...brandDraft.value,
@@ -215,6 +279,12 @@ async function submit() {
         },
         editingId.value,
       )
+    else
+      await saveSupplierProduct({
+        supplierId: productDraft.value.supplierId!,
+        productId: productDraft.value.productId!,
+        supplierPartNo: productDraft.value.supplierPartNo.trim() || null,
+      })
     ElMessage.success('已保存')
     editor.value = false
     await load()
@@ -224,17 +294,20 @@ async function submit() {
     saving.value = false
   }
 }
-async function remove(row: SupplierRecord | SupplierBrandRecord) {
+async function remove(row: SupplierRecord | SupplierBrandRecord | SupplierProductRecord) {
   try {
     await ElMessageBox.confirm(
       isSupplier.value
-        ? `删除供应商“${(row as SupplierRecord).name}”会同时删除其品牌关联，确定删除吗？`
-        : `确定删除品牌关联“${(row as SupplierBrandRecord).brandName}”吗？`,
+        ? `删除供应商“${(row as SupplierRecord).name}”会同时删除其品牌、商品关联，确定删除吗？`
+        : isBrand.value
+          ? `确定删除品牌关联“${(row as SupplierBrandRecord).brandName}”吗？`
+          : `确定解除“${(row as SupplierProductRecord).supplierName} / ${(row as SupplierProductRecord).partNo}”的供货关系吗？`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
-    if (isSupplier.value) await deleteSupplierRecord(row)
-    else await deleteSupplierBrand(row)
+    if (isSupplier.value) await deleteSupplierRecord(row as SupplierRecord)
+    else if (isBrand.value) await deleteSupplierBrand(row as SupplierBrandRecord)
+    else await deleteSupplierProduct(row as SupplierProductRecord)
     ElMessage.success('已删除')
     await load()
   } catch (e) {
@@ -245,14 +318,21 @@ function supplierLabel(id?: number | null) {
   const supplier = suppliers.value.find((row) => row.id === id)
   return supplier ? supplier.shortName || supplier.name : ''
 }
+function productLabel(product: ProductRow) {
+  return [product.brand, product.partNo, product.packageType].filter(Boolean).join(' / ')
+}
 </script>
 
 <template>
   <section class="purchase-page supplier-business-page">
     <div class="supplier-business-toolbar">
       <div class="supplier-business-actions">
-        <el-button type="primary" :icon="Plus" @click="isSupplier ? openSupplier() : openBrand()">
-          {{ isSupplier ? '添加供应商' : '关联品牌' }}
+        <el-button
+          type="primary"
+          :icon="Plus"
+          @click="isSupplier ? openSupplier() : isBrand ? openBrand() : openProduct()"
+        >
+          {{ isSupplier ? '添加供应商' : isBrand ? '关联品牌' : '关联产品' }}
         </el-button>
       </div>
       <div class="supplier-business-filters">
@@ -271,7 +351,7 @@ function supplierLabel(id?: number | null) {
           />
         </el-select>
         <el-select
-          v-else
+          v-if="!isSupplier"
           v-model="supplierFilter"
           clearable
           filterable
@@ -289,7 +369,13 @@ function supplierLabel(id?: number | null) {
           v-model="keyword"
           clearable
           :prefix-icon="Search"
-          :placeholder="isSupplier ? '搜索编码、名称、品牌、联系人' : '搜索供应商、品牌或备注'"
+          :placeholder="
+            isSupplier
+              ? '搜索编码、名称、品牌、联系人'
+              : isBrand
+                ? '搜索供应商、品牌或备注'
+                : '搜索供应商、品牌、型号、封装'
+          "
           aria-label="搜索记录"
         />
         <el-button :icon="Refresh" title="刷新" aria-label="刷新" :loading="loading" @click="load" />
@@ -307,7 +393,7 @@ function supplierLabel(id?: number | null) {
       row-key="id"
       class="supplier-business-table"
       height="100%"
-      :empty-text="isSupplier ? '暂无供应商' : '暂无供应商品牌'"
+      :empty-text="isSupplier ? '暂无供应商' : isBrand ? '暂无供应商品牌' : '暂无供应商商品'"
       @row-dblclick="(row: SupplierRecord | SupplierBrandRecord) => openRecord(row)"
     >
       <el-table-column
@@ -350,7 +436,7 @@ function supplierLabel(id?: number | null) {
           </template>
         </el-table-column>
       </template>
-      <template v-else>
+      <template v-else-if="isBrand">
         <el-table-column label="供应商" min-width="210" show-overflow-tooltip>
           <template #default="{ row }">
             <el-button link type="primary" @click="openBrand(row)">{{ row.supplierName }}</el-button>
@@ -363,13 +449,52 @@ function supplierLabel(id?: number | null) {
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="260" show-overflow-tooltip />
       </template>
-      <el-table-column label="操作" :width="isSupplier ? 190 : 105" fixed="right" align="center">
+      <template v-else>
+        <el-table-column prop="supplierName" label="供应商" min-width="170" show-overflow-tooltip />
+        <el-table-column prop="brand" label="品牌" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.brand || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="partNo" label="型号" min-width="170" show-overflow-tooltip />
+        <el-table-column prop="packageType" label="封装" min-width="160" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.packageType || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.description || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="最小包装" width="100" align="right">
+          <template #default="{ row }">{{
+            row.mpq == null ? '—' : Number(row.mpq).toLocaleString('zh-CN')
+          }}</template>
+        </el-table-column>
+        <el-table-column prop="supplierPartNo" label="供应商料号" min-width="130" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.supplierPartNo || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="主供" width="70" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.isPrimary" type="success" effect="plain" size="small">主供</el-tag>
+            <span v-else class="supplier-muted">—</span>
+          </template>
+        </el-table-column>
+      </template>
+      <el-table-column
+        label="操作"
+        :width="isSupplier ? 190 : isBrand ? 105 : 70"
+        fixed="right"
+        align="center"
+      >
         <template #default="{ row }">
           <div class="supplier-row-actions">
             <el-button v-if="isSupplier" link type="primary" @click="manageBrands(row)"
               >品牌</el-button
             >
-            <el-button :icon="Edit" text title="编辑" aria-label="编辑" @click="openRecord(row)" />
+            <el-button
+              v-if="!isProduct"
+              :icon="Edit"
+              text
+              title="编辑"
+              aria-label="编辑"
+              @click="openRecord(row)"
+            />
             <el-button
               :icon="Delete"
               text
@@ -406,7 +531,7 @@ function supplierLabel(id?: number | null) {
   >
     <el-form
       ref="form"
-      :model="isSupplier ? supplierDraft : brandDraft"
+      :model="isSupplier ? supplierDraft : isBrand ? brandDraft : productDraft"
       :rules="rules"
       label-position="top"
       :disabled="saving"
@@ -467,7 +592,7 @@ function supplierLabel(id?: number | null) {
           <el-input v-model="supplierDraft.remark" type="textarea" :rows="3" maxlength="255" />
         </el-form-item>
       </template>
-      <template v-else>
+      <template v-else-if="isBrand">
         <el-form-item label="供应商" prop="supplierId">
           <el-select v-model="brandDraft.supplierId" filterable placeholder="选择供应商">
             <el-option
@@ -499,6 +624,55 @@ function supplierLabel(id?: number | null) {
         </el-form-item>
         <el-form-item label="备注" class="supplier-full">
           <el-input v-model="brandDraft.remark" type="textarea" :rows="3" maxlength="255" />
+        </el-form-item>
+      </template>
+      <template v-else>
+        <el-form-item label="供应商" prop="supplierId">
+          <el-select
+            v-model="productDraft.supplierId"
+            filterable
+            placeholder="选择供应商"
+            @change="loadProductBrands"
+          >
+            <el-option
+              v-for="supplier in suppliers"
+              :key="supplier.id"
+              :value="supplier.id"
+              :label="supplier.name"
+            >
+              <span>{{ supplier.name }}</span>
+              <span v-if="supplier.code" class="supplier-option-code">{{ supplier.code }}</span>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="产品" prop="productId">
+          <el-select
+            v-model="productDraft.productId"
+            filterable
+            :disabled="!productDraft.supplierId || !productBrandIds.length"
+            :placeholder="
+              !productDraft.supplierId
+                ? '请先选择供应商'
+                : productBrandIds.length
+                  ? '选择产品'
+                  : '该供应商未关联品牌'
+            "
+            no-data-text="没有可关联的产品，请先维护供应商品牌和产品"
+          >
+            <el-option
+              v-for="product in availableProductOptions"
+              :key="product.id"
+              :value="product.id"
+              :label="productLabel(product)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="供应商料号" class="supplier-full">
+          <el-input
+            v-model="productDraft.supplierPartNo"
+            maxlength="64"
+            placeholder="选填，供应商对该产品的料号"
+          />
         </el-form-item>
       </template>
     </el-form>

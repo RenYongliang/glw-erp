@@ -31,6 +31,7 @@ class PurchaseOrderServiceTest {
         var service = spy(new PurchaseOrderServiceImpl(itemService,
                 Mappers.getMapper(PurchaseOrderConverter.class), inboundMapper, supplierMapper,
                 mock(com.glw.backend.mapper.ProductMapper.class),
+                mock(com.glw.backend.mapper.SupplierProductMapper.class),
                 mock(com.glw.backend.service.DocumentNumberService.class), mock(com.glw.backend.mapper.FinanceOrderStatusMapper.class)));
         var orderQuery = mock(LambdaQueryChainWrapper.class, invocation ->
                 invocation.getMethod().getReturnType() == Object.class

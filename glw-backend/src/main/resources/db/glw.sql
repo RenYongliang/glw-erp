@@ -352,18 +352,19 @@ CREATE TABLE `outbound_order_item_batch` (
 DROP TABLE IF EXISTS `product`;
 CREATE TABLE `product`  (
   `id` bigint(0) NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `supplier_id` bigint(0) NOT NULL COMMENT '供应商id',
   `brand_id` bigint(0) NOT NULL COMMENT '品牌id',
   `brand` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '品牌名称（冗余展示，与brand_id对应）',
-  `part_no` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '型号',
-  `package_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '封装',
+  `part_no` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '型号',
+  `package_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '' COMMENT '封装',
+  `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '产品描述',
+  `mpq` int(0) NULL DEFAULT NULL COMMENT '默认最小包装数量（基本单位）',
   `version` int(0) NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   `created_at` timestamp(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) COMMENT '创建时间',
   `updated_at` timestamp(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) ON UPDATE CURRENT_TIMESTAMP(0) COMMENT '更新时间',
   `created_by` bigint(0) NULL DEFAULT NULL COMMENT '创建人',
   `updated_by` bigint(0) NULL DEFAULT NULL COMMENT '更新人',
   PRIMARY KEY (`id`) USING BTREE,
-  INDEX `idx_product_supplier_id`(`supplier_id`) USING BTREE,
+  UNIQUE INDEX `uk_product_master`(`brand_id`, `part_no`, `package_type`) USING BTREE,
   INDEX `idx_product_brand_id`(`brand_id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '产品信息表' ROW_FORMAT = Dynamic;
 
@@ -588,6 +589,27 @@ CREATE TABLE `supplier_brand`  (
   UNIQUE INDEX `uk_supplier_brand`(`supplier_id`, `brand_id`) USING BTREE,
   INDEX `idx_supplier_brand_brand_id`(`brand_id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '供应商可供应品牌表' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for supplier_product
+-- 产品主数据与供应商解耦：同一产品可由多个供应商供货。
+-- ----------------------------
+DROP TABLE IF EXISTS `supplier_product`;
+CREATE TABLE `supplier_product`  (
+  `id` bigint(0) NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `supplier_id` bigint(0) NOT NULL COMMENT '供应商id',
+  `product_id` bigint(0) NOT NULL COMMENT '产品id',
+  `supplier_part_no` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '供应商料号',
+  `is_primary` tinyint(0) NOT NULL DEFAULT 0 COMMENT '是否主供应商',
+  `version` int(0) NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  `created_at` timestamp(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) COMMENT '创建时间',
+  `updated_at` timestamp(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) ON UPDATE CURRENT_TIMESTAMP(0) COMMENT '更新时间',
+  `created_by` bigint(0) NULL DEFAULT NULL COMMENT '创建人',
+  `updated_by` bigint(0) NULL DEFAULT NULL COMMENT '更新人',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_supplier_product`(`supplier_id`, `product_id`) USING BTREE,
+  INDEX `idx_supplier_product_product_id`(`product_id`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '供应商商品供货关系表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for sys_department

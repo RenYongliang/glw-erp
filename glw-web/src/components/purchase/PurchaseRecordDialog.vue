@@ -165,7 +165,7 @@ async function loadProductList() {
     productList.value = (await fetchSalesProducts()).map((row) => ({
       id: row.id,
       code: row.code,
-      supplierId: row.supplierId,
+      supplierIds: row.supplierIds,
       name: row.name,
       brand: row.brand,
       model: row.name,
@@ -390,7 +390,7 @@ const availableProducts = computed(() => {
   const supplierId = linkedOrder.value?.supplierId || ''
   return productList.value.filter(
     (p) =>
-      (!supplierId || !p.supplierId || p.supplierId === supplierId) &&
+      (!supplierId || !p.supplierIds?.length || p.supplierIds.includes(supplierId)) &&
       [p.name, p.code, p.model, p.brand, p.packaging]
         .join()
         .toLowerCase()
@@ -403,7 +403,7 @@ async function chooseSupplier(id: string) {
     // 产品档案里没有的产品（历史数据）无法判断归属，保留不清理。
     const stray = order.value.lines.filter((line) => {
       const product = productList.value.find((p) => p.id === line.productId)
-      return !!product?.supplierId && product.supplierId !== id
+      return !!product?.supplierIds?.length && !product.supplierIds.includes(id)
     })
     if (stray.length) {
       const target = supplierList.value.find((s) => s.id === id)

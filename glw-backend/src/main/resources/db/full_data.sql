@@ -95,6 +95,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM `supplier_brand` LIMIT 1) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Business table must be empty: supplier_brand';
   END IF;
+  IF EXISTS (SELECT 1 FROM `supplier_product` LIMIT 1) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Business table must be empty: supplier_product';
+  END IF;
   IF EXISTS (SELECT 1 FROM `brand` LIMIT 1) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Business table must be empty: brand';
   END IF;
@@ -125,15 +128,19 @@ BEGIN
     (1, 1, 1),
     (2, 2, 2);
   -- product: 8 confirmed rows
-  INSERT INTO `product` (`id`, `supplier_id`, `brand_id`, `brand`, `part_no`, `package_type`) VALUES
-    (1, 1, 1, '力芯微', 'ET7303Y', 'QFN14'),
-    (2, 1, 1, '力芯微', 'ET8211', 'SOP16'),
-    (3, 1, 1, '力芯微', 'ET5A033YB', 'DFN1*1'),
-    (4, 1, 1, '力芯微', 'ET5A2ADJZB', 'WLCSP6(0.4 Pitch)'),
-    (5, 2, 2, '芯洲', 'SCT9330STER', 'ESOP-8L'),
-    (6, 1, 1, '力芯微', 'ET5907', 'WLCSP20(0.35 Pitch)'),
-    (7, 1, 1, '力芯微', 'ET2104', 'WLCSP12(0.5 Pitch)/ QFN12/TSSOP14'),
-    (8, 1, 1, '力芯微', 'ET52318YB', 'DFN1*1');
+  INSERT INTO `product` (`id`, `brand_id`, `brand`, `part_no`, `package_type`) VALUES
+    (1, 1, '力芯微', 'ET7303Y', 'QFN14'),
+    (2, 1, '力芯微', 'ET8211', 'SOP16'),
+    (3, 1, '力芯微', 'ET5A033YB', 'DFN1*1'),
+    (4, 1, '力芯微', 'ET5A2ADJZB', 'WLCSP6(0.4 Pitch)'),
+    (5, 2, '芯洲', 'SCT9330STER', 'ESOP-8L'),
+    (6, 1, '力芯微', 'ET5907', 'WLCSP20(0.35 Pitch)'),
+    (7, 1, '力芯微', 'ET2104', 'WLCSP12(0.5 Pitch)/ QFN12/TSSOP14'),
+    (8, 1, '力芯微', 'ET52318YB', 'DFN1*1');
+  -- supplier_product: 每个产品至少关联一个供货供应商
+  INSERT INTO `supplier_product` (`supplier_id`, `product_id`, `is_primary`, `version`) VALUES
+    (1, 1, 1, 0), (1, 2, 1, 0), (1, 3, 1, 0), (1, 4, 1, 0),
+    (2, 5, 1, 0), (1, 6, 1, 0), (1, 7, 1, 0), (1, 8, 1, 0);
   -- purchase_order: 17 confirmed rows
   INSERT INTO `purchase_order` (`id`, `purchase_order_no`, `order_time`, `supplier_id`, `supplier_name`, `delivery_time`, `tax_included`, `order_status`, `receipt_status`, `payment_status`, `remark`) VALUES
     (1, 'GL20260410001', '2026-04-10 00:00:00', 1, '深圳中盛昌', NULL, 1, 'CONFIRMED', 'PARTIALLY_RECEIVED', 'PARTIALLY_PAID', 'Excel采购订单合同;源行:3,5,23;采购人:Eric;结算:当月结25号前付款;已付款:44100.0000;已入库未付款:0.0000;预计交期原文:1周'),
@@ -551,6 +558,7 @@ SELECT 'sales_order_item' AS table_name, COUNT(*) AS actual_rows, 21 AS expected
 SELECT 'sales_order_batch_item' AS table_name, COUNT(*) AS actual_rows, 0 AS expected_rows FROM `sales_order_batch_item`;
 SELECT 'sample_apply' AS table_name, COUNT(*) AS actual_rows, 0 AS expected_rows FROM `sample_apply`;
 SELECT 'supplier' AS table_name, COUNT(*) AS actual_rows, 2 AS expected_rows FROM `supplier`;
+SELECT 'supplier_product' AS table_name, COUNT(*) AS actual_rows, 8 AS expected_rows FROM `supplier_product`;
 SELECT 'fin_profile' AS table_name, COUNT(*) AS actual_rows, 3 AS expected_rows FROM `fin_profile`;
 SELECT 'sys_user' AS table_name, COUNT(*) AS actual_rows, 2 AS expected_rows FROM `sys_user`;
 SELECT 'sys_department' AS table_name, COUNT(*) AS actual_rows, 5 AS expected_rows FROM `sys_department`;

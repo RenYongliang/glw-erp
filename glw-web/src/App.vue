@@ -86,9 +86,10 @@ const purchaseMenus = [
 const supplierMenus = [
   { title: '供应商', path: '/suppliers' },
   { title: '供应商品牌', path: '/supplier-brands' },
+  { title: '供应商商品', path: '/supplier-products' },
 ]
 const basicMenus = [
-  { title: '产品信息查询', path: '/products/query' },
+  { title: '产品信息', path: '/products/query' },
   { title: '品牌管理', path: '/brands' },
 ]
 const basicExpanded = ref(

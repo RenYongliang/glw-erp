@@ -34,6 +34,25 @@ export interface SupplierBrandRecord {
   brandName: string
   remark: string | null
 }
+export interface SupplierProductRecord {
+  id: number
+  version: number
+  supplierId: number
+  supplierName: string
+  productId: number
+  brand: string | null
+  partNo: string
+  packageType: string | null
+  description: string | null
+  mpq: number | null
+  supplierPartNo: string | null
+  isPrimary: boolean
+}
+export interface SupplierProductInput {
+  supplierId: number
+  productId: number
+  supplierPartNo?: string | null
+}
 export type SupplierInput = Omit<SupplierRecord, 'id' | 'version' | 'brands'> & { version?: number }
 export type SupplierBrandInput = Omit<
   SupplierBrandRecord,
@@ -69,4 +88,23 @@ export function deleteSupplierRecord(row: { id: number; version: number }) {
 }
 export function deleteSupplierBrand(row: { id: number; version: number }) {
   return apiRequest<void>(`/supplier-brand/${row.id}?version=${row.version}`, { method: 'DELETE' })
+}
+
+export function fetchSupplierProducts(supplierId?: number, keyword?: string) {
+  const params = new URLSearchParams()
+  if (supplierId) params.set('supplierId', String(supplierId))
+  if (keyword) params.set('keyword', keyword)
+  const query = params.toString()
+  return apiRequest<SupplierProductRecord[]>(`/supplier-product/list${query ? '?' + query : ''}`)
+}
+export function saveSupplierProduct(input: SupplierProductInput) {
+  return apiRequest<SupplierProductRecord>('/supplier-product', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+export function deleteSupplierProduct(row: { id: number; version: number }) {
+  return apiRequest<void>(`/supplier-product/${row.id}?version=${row.version}`, {
+    method: 'DELETE',
+  })
 }

@@ -54,7 +54,7 @@ const router = createRouter({
       path: '/products/query',
       name: 'product-query',
       component: () => import('../views/ProductQueryView.vue'),
-      meta: { title: '产品信息查询' },
+      meta: { title: '产品信息' },
     },
     {
       path: '/brands',
@@ -89,6 +89,13 @@ const router = createRouter({
       component: () => import('../views/SupplierManagementView.vue'),
       props: { kind: 'brands' },
       meta: { title: '供应商品牌' },
+    },
+    {
+      path: '/supplier-products',
+      name: 'supplier-products',
+      component: () => import('../views/SupplierManagementView.vue'),
+      props: { kind: 'products' },
+      meta: { title: '供应商商品' },
     },
     {
       path: '/customers',

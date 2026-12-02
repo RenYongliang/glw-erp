@@ -32,7 +32,7 @@ customer、customer_visit、inbound_order、inbound_order_item、inventory、out
 
 ## 库存预占字段
 
-产品表只维护供应商、品牌、型号、封装等资料，不维护基础价格或税率。
+产品表只维护品牌、型号、封装、描述和默认最小包装数量等资料，不维护基础价格或税率；供应商通过 `supplier_product` 关联，同一产品可由多个供应商供货。采购下单时校验 `supplier_product` 供货关系。
 采购订单与销售订单的含税口径都是订单级的：`purchase_order.tax_included`、`sales_order.tax_included`。明细行只保留逐行 `tax_rate`，未入库/未出库时也能记录合同价格。
 `purchase_order_item.tax_rate` 在未税口径下仍保留：入库时按该税率把未税单价换算成含税库存成本；`sales_order_item.tax_rate` 仅在含税口径下保存，未税订单不保存税率。出库分配、入库分配和应收开项按订单口径写入自己的 `tax_included` 快照，保证历史单据金额不随订单后续变化。
 `inbound_order_item` 通过采购明细关联价格，不重复存储价格及税务字段。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SupplierBusinessPage from '../components/supplier/SupplierBusinessPage.vue'
-defineProps<{ kind: 'suppliers' | 'brands' }>()
+defineProps<{ kind: 'suppliers' | 'brands' | 'products' }>()
 </script>
 
 <template>

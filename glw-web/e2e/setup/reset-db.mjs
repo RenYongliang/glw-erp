@@ -42,8 +42,11 @@ VALUES
 INSERT INTO supplier_brand (supplier_id, brand_id, version)
 VALUES (1, 1, 0);
 
-INSERT INTO product (id, supplier_id, brand_id, brand, part_no, package_type, version)
-VALUES (1, 1, 1, 'E2E品牌', 'E2E-PART-001', 'SOP8', 0);
+INSERT INTO product (id, brand_id, brand, part_no, package_type, version)
+VALUES (1, 1, 'E2E品牌', 'E2E-PART-001', 'SOP8', 0);
+
+INSERT INTO supplier_product (supplier_id, product_id, is_primary, version)
+VALUES (1, 1, 1, 0);
 
 INSERT INTO customer
   (id, name, short_name, category, address, contact, contact_phone, settle_type, version)

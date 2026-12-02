@@ -68,7 +68,7 @@ class BusinessMapperTest {
             if (table.startsWith("sys_")) continue;
             tests.add(DynamicTest.dynamicTest(table, () -> verifyTable(table, body)));
         }
-        assertThat(tests).hasSize(22);
+        assertThat(tests).hasSize(23);
         return tests.stream();
     }
 

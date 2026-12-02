@@ -20,10 +20,6 @@ public class Product {
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
 
-    /** 供应商id。 */
-    @TableField("supplier_id")
-    private Long supplierId;
-
     /** 品牌id；指向品牌主数据 brand.id。 */
     @TableField("brand_id")
     private Long brandId;
@@ -39,6 +35,14 @@ public class Product {
     /** 封装。 */
     @TableField("package_type")
     private String packageType;
+
+    /** 产品描述。 */
+    @TableField("description")
+    private String description;
+
+    /** 默认最小包装数量（按基本单位）。 */
+    @TableField("mpq")
+    private Integer mpq;
 
     /** 乐观锁版本号；新增默认 0，更新时携带查询得到的版本。 */
     @Version
