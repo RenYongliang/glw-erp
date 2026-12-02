@@ -18,7 +18,7 @@ function showPrint() { if(check()) preview.value = true }
 function print() {
   const popup = window.open('', '_blank')
   if(!popup) return void ElMessage.warning('请允许浏览器打开打印窗口')
-  popup.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>采购合同</title><style>${purchaseContractStyles}</style></head><body>${document.value.html}</body></html>`)
+  popup.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>深圳光联微电子有限公司采购合同</title><style>${purchaseContractStyles}</style></head><body>${document.value.html}</body></html>`)
   popup.document.close()
   void popup.document.fonts.ready.then(()=>{popup.focus();popup.print()})
 }
@@ -39,8 +39,8 @@ async function download() {
     <el-button text :icon="Printer" @click="showPrint">采购合同打印</el-button>
     <el-button text :icon="Download" :loading="busy" @click="download">采购合同下载</el-button>
   </div>
-  <el-dialog v-model="preview" title="采购合同打印预览" width="min(1180px,96vw)" top="3vh" append-to-body destroy-on-close class="purchase-contract-preview">
-    <div class="purchase-contract-toolbar"><span>A4 横向 · 共 {{ document.pages }} 页</span><el-button :icon="Printer" type="primary" @click="print">打印</el-button></div>
+  <el-dialog v-model="preview" title="采购合同打印预览" width="min(900px,96vw)" top="3vh" append-to-body destroy-on-close class="purchase-contract-preview">
+    <div class="purchase-contract-toolbar"><span>A4 纵向 · 共 {{ document.pages }} 页</span><el-button :icon="Printer" type="primary" @click="print">打印</el-button></div>
     <component :is="'style'">{{ purchaseContractStyles }}</component>
     <div class="purchase-contract-pages" v-html="document.html"></div>
     <template #footer><el-button @click="preview=false">关闭</el-button></template>

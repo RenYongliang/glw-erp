@@ -19,6 +19,10 @@ public class PurchaseOrderVO {
     private Long supplierId;
     private String supplierName;
     private String supplierShortName;
+    /** 供应商联系方式，采购合同使用。 */
+    private String supplierContact;
+    private String supplierPhone;
+    private String supplierAddress;
     private String deliveryTime;
     private String warehouseCode;
     private String warehouseName;

@@ -25,6 +25,7 @@ export interface Supplier {
   code: string
   contact: string
   phone: string
+  address?: string
   bank: string
   account: string
   enabled?: boolean
@@ -74,6 +75,8 @@ export interface PurchaseOrder {
   supplierShortName?: string
   contact?: string
   phone?: string
+  /** 供应商地址，采购合同供方信息使用。 */
+  supplierAddress?: string
   id: string
   code: string
   name: string

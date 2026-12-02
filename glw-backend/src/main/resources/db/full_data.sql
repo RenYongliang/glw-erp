@@ -116,9 +116,9 @@ BEGIN
     (1, 'admin', '$2a$10$LJ9S7JCkTQf0eRubB3Fx/uSe1aZvsleTDSZE9SeMyWFv/plG7d7Nq', '管理员', 'ADMIN', '总经办', 1, 1, 0, 0, '2026-10-17 12:43:07', '2026-10-17 12:43:07'),
     (2, 'demo', '$2a$10$FsQjImExBVt8PJ5OYqmUs.G69uMw0w4gbygedpjtvOmISNb1ONmGC', '体验用户', 'USER', '销售部', 2, 1, 0, 0, '2026-10-17 12:43:07', '2026-10-17 12:43:07');
   -- supplier: 2 confirmed rows
-  INSERT INTO `supplier` (`id`, `name`) VALUES
-    (1, '深圳中盛昌'),
-    (2, '深圳联思微');
+  INSERT INTO `supplier` (`id`, `name`, `short_name`, `contact`, `contact_phone`, `address`) VALUES
+    (1, '深圳市中盛昌电子有限公司', '深圳中盛昌', '梁亚玲', '1361286647', '深圳市南山区粤海街道中电长城大厦南塔14F'),
+    (2, '深圳联思微', NULL, NULL, NULL, NULL);
   -- brand: 2 confirmed rows, brand master data owned by manufacturers
   INSERT INTO `brand` (`id`, `name`) VALUES
     (1, '力芯微'),

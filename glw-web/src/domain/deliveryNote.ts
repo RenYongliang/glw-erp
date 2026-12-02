@@ -279,7 +279,13 @@ export async function renderDeliveryNote(
 
 // Embed the exact preview pages into an A4 landscape PDF; Chinese glyphs are
 // rasterized by the browser, so printing/downloading needs no remote font service.
-export function deliveryNotePdf(pages: string[]): Blob {
+export function deliveryNotePdf(
+  pages: string[],
+  pageWidth = W,
+  pageHeight = H,
+  pointWidth = 841.89,
+  pointHeight = 595.28,
+): Blob {
   if (!pages.length) throw Error('发货单内容为空')
   const encoder = new TextEncoder(),
     chunks: Uint8Array[] = [],
@@ -304,18 +310,18 @@ export function deliveryNotePdf(pages: string[]): Blob {
     const id = 3 + i * 3
     object(
       id,
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /PageImage ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pointWidth} ${pointHeight}] /Resources << /XObject << /PageImage ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`,
     )
     const bytes = Uint8Array.from(atob(page.split(',')[1]!), (c) =>
       c.charCodeAt(0),
     )
     offsets[id + 1] = length
     push(
-      `${id + 1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W * 2} /Height ${H * 2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`,
+      `${id + 1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pageWidth * 2} /Height ${pageHeight * 2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`,
     )
     push(bytes)
     push('\nendstream\nendobj\n')
-    const stream = 'q\n841.89 0 0 595.28 0 0 cm\n/PageImage Do\nQ\n'
+    const stream = `q\n${pointWidth} 0 0 ${pointHeight} 0 0 cm\n/PageImage Do\nQ\n`
     object(
       id + 2,
       `<< /Length ${encoder.encode(stream).length} >>\nstream\n${stream}endstream`,

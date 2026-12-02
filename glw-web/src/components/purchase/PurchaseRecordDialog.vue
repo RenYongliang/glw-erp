@@ -152,6 +152,7 @@ async function loadSupplierList() {
       code: row.code || '',
       contact: row.contact || '',
       phone: row.contactPhone || '',
+      address: row.address || '',
       bank: row.bankName || '',
       account: row.bankAccount || '',
       enabled: row.enabled,
@@ -424,6 +425,7 @@ async function chooseSupplier(id: string) {
   order.value.supplierName = s.name
   order.value.contact = s.contact
   order.value.phone = s.phone
+  order.value.supplierAddress = s.address || ''
   order.value.name = `${s.name}-第${store.state.orders.filter((o) => o.supplierId === id).length + 1}份采购订单`
   picker.value = ''
   dirty.value = true
