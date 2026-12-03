@@ -117,7 +117,8 @@ export function purchaseContractData(order: PurchaseOrder) {
     quantity: lines.reduce((sum, line) => sum + line.quantity, 0),
     total,
     uppercase: chineseMoney(total),
-    payment: order.supplierPaymentTerms?.trim() || order.term?.trim() || '—',
+    // 合同付款方式只取供应商档案；未维护时保持空白，不回退订单备注。
+    payment: order.supplierPaymentTerms?.trim() || '',
     deliveryAddress: BUYER.address,
     terms: TERMS,
   }
