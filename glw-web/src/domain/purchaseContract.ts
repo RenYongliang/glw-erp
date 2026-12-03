@@ -117,7 +117,7 @@ export function purchaseContractData(order: PurchaseOrder) {
     quantity: lines.reduce((sum, line) => sum + line.quantity, 0),
     total,
     uppercase: chineseMoney(total),
-    payment: order.term?.trim() || '—',
+    payment: order.supplierPaymentTerms?.trim() || order.term?.trim() || '—',
     deliveryAddress: BUYER.address,
     terms: TERMS,
   }

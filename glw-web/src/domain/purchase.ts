@@ -77,6 +77,8 @@ export interface PurchaseOrder {
   phone?: string
   /** 供应商地址，采购合同供方信息使用。 */
   supplierAddress?: string
+  /** 供应商付款条件，采购合同“付款方式”展示。 */
+  supplierPaymentTerms?: string
   id: string
   code: string
   name: string

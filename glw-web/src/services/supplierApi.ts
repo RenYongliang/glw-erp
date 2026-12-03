@@ -22,6 +22,7 @@ export interface SupplierRecord {
   bankName: string | null
   bankAccount: string | null
   accountName: string | null
+  paymentTerms: string | null
   remark: string | null
   brands: string[]
 }

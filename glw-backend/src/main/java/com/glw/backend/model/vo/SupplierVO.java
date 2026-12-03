@@ -6,4 +6,4 @@ import java.util.List;
 public record SupplierVO(Long id, String code, String name, String shortName, String category,
                          Boolean enabled, String address, String contact, String contactPhone,
                          String taxNo, String bankName, String bankAccount, String accountName,
-                         String remark, Integer version, List<String> brands) {}
+                         String paymentTerms, String remark, Integer version, List<String> brands) {}

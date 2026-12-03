@@ -45,6 +45,15 @@ const title = computed(() =>
 )
 
 const categoryOptions = ['原厂', '代理商', '贸易商', '其他']
+const paymentTermOptions = [
+  '次月结30天',
+  '次月结60天',
+  '次月结90天',
+  '月结30天',
+  '月结60天',
+  '货到付款',
+  '预付',
+]
 const enabledOptions = [
   { value: 'enabled', label: '启用' },
   { value: 'disabled', label: '停用' },
@@ -68,6 +77,7 @@ const filtered = computed(() => {
           row.taxNo,
           row.bankName,
           row.bankAccount,
+          row.paymentTerms,
           row.brands.join(' '),
         ]
           .join(' ')
@@ -157,6 +167,7 @@ const supplierDraft = ref({
   bankName: '',
   bankAccount: '',
   accountName: '',
+  paymentTerms: '',
   remark: '',
 })
 const brandDraft = ref({
@@ -214,6 +225,7 @@ function openSupplier(row?: SupplierRecord) {
     bankName: row?.bankName || '',
     bankAccount: row?.bankAccount || '',
     accountName: row?.accountName || '',
+    paymentTerms: row?.paymentTerms || '',
     remark: row?.remark || '',
   }
   editor.value = true
@@ -428,6 +440,12 @@ function productLabel(product: ProductRow) {
         </el-table-column>
         <el-table-column prop="contact" label="联系人" width="100" show-overflow-tooltip />
         <el-table-column prop="contactPhone" label="手机/电话" width="140" show-overflow-tooltip />
+        <el-table-column prop="paymentTerms" label="付款方式" min-width="130" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.paymentTerms">{{ row.paymentTerms }}</span>
+            <span v-else class="supplier-muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'info'" effect="plain">{{
@@ -575,6 +593,23 @@ function productLabel(product: ProductRow) {
         </el-form-item>
         <el-form-item label="供应商地址" class="supplier-full">
           <el-input v-model="supplierDraft.address" maxlength="255" />
+        </el-form-item>
+        <el-form-item label="付款方式">
+          <el-select
+            v-model="supplierDraft.paymentTerms"
+            filterable
+            allow-create
+            default-first-option
+            clearable
+            placeholder="如：次月结30天"
+          >
+            <el-option
+              v-for="option in paymentTermOptions"
+              :key="option"
+              :value="option"
+              :label="option"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="税号">
           <el-input v-model="supplierDraft.taxNo" maxlength="32" />

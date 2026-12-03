@@ -318,6 +318,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
                 order.setSupplierContact(supplier.getContact());
                 order.setSupplierPhone(supplier.getContactPhone());
                 order.setSupplierAddress(supplier.getAddress());
+                order.setSupplierPaymentTerms(supplier.getPaymentTerms());
             }
         });
         Map<Long, Long> received = inboundOrderItemAllocMapper.sumCompletedByPurchaseOrderIds(orderIds)

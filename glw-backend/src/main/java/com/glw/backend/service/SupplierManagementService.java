@@ -120,6 +120,7 @@ public class SupplierManagementService {
                     .set(Supplier::getBankName, input.getBankName())
                     .set(Supplier::getBankAccount, input.getBankAccount())
                     .set(Supplier::getAccountName, input.getAccountName())
+                    .set(Supplier::getPaymentTerms, input.getPaymentTerms())
                     .set(Supplier::getRemark, input.getRemark())
                     .set(Supplier::getVersion, input.getVersion() + 1));
             requireChanged(changed);
@@ -345,7 +346,8 @@ public class SupplierManagementService {
                 supplier.getShortName(), supplier.getCategory(), supplier.getEnabled(),
                 supplier.getAddress(), supplier.getContact(), supplier.getContactPhone(),
                 supplier.getTaxNo(), supplier.getBankName(), supplier.getBankAccount(),
-                supplier.getAccountName(), supplier.getRemark(), supplier.getVersion(), brands);
+                supplier.getAccountName(), supplier.getPaymentTerms(), supplier.getRemark(),
+                supplier.getVersion(), brands);
     }
 
     private static String normalize(String value) {

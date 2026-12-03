@@ -34,6 +34,7 @@ interface PurchaseOrderResponse {
   supplierContact?: string | null
   supplierPhone?: string | null
   supplierAddress?: string | null
+  supplierPaymentTerms?: string | null
   deliveryTime?: string | null
   warehouseCode?: string | null
   warehouseName?: string | null
@@ -136,6 +137,7 @@ function toPurchaseOrder(order: PurchaseOrderResponse): PurchaseOrder {
     contact: order.supplierContact?.trim() || undefined,
     phone: order.supplierPhone?.trim() || undefined,
     supplierAddress: order.supplierAddress?.trim() || undefined,
+    supplierPaymentTerms: order.supplierPaymentTerms?.trim() || undefined,
     signed: date(order.orderTime),
     delivery,
     owner: '',

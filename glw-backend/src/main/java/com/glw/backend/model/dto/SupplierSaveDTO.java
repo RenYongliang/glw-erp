@@ -19,6 +19,7 @@ public class SupplierSaveDTO {
     @Size(max = 128) private String bankName;
     @Size(max = 64) private String bankAccount;
     @Size(max = 128) private String accountName;
+    @Size(max = 64) private String paymentTerms;
     @Size(max = 255) private String remark;
     @PositiveOrZero private Integer version;
 }

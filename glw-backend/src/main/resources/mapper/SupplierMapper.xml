@@ -15,6 +15,7 @@
         <result column="bank_name" property="bankName" jdbcType="VARCHAR"/>
         <result column="bank_account" property="bankAccount" jdbcType="VARCHAR"/>
         <result column="account_name" property="accountName" jdbcType="VARCHAR"/>
+        <result column="payment_terms" property="paymentTerms" jdbcType="VARCHAR"/>
         <result column="remark" property="remark" jdbcType="VARCHAR"/>
         <result column="version" property="version" jdbcType="INTEGER"/>
         <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
@@ -25,7 +26,7 @@
 
     <sql id="Base_Column_List">
         `id`, `code`, `name`, `short_name`, `category`, `enabled`, `address`, `contact`, `contact_phone`,
-        `tax_no`, `bank_name`, `bank_account`, `account_name`, `remark`, `version`,
+        `tax_no`, `bank_name`, `bank_account`, `account_name`, `payment_terms`, `remark`, `version`,
         `created_at`, `updated_at`, `created_by`, `updated_by`
     </sql>
 </mapper>

@@ -23,6 +23,8 @@ public class PurchaseOrderVO {
     private String supplierContact;
     private String supplierPhone;
     private String supplierAddress;
+    /** 供应商付款条件，采购合同展示。 */
+    private String supplierPaymentTerms;
     private String deliveryTime;
     private String warehouseCode;
     private String warehouseName;

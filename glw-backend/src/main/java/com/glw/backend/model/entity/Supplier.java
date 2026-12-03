@@ -68,6 +68,10 @@ public class Supplier {
     @TableField("account_name")
     private String accountName;
 
+    /** 付款条件，如次月结30天、次月结60天。 */
+    @TableField("payment_terms")
+    private String paymentTerms;
+
     /** 备注。 */
     @TableField("remark")
     private String remark;
