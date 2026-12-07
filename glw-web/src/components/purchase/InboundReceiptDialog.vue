@@ -91,7 +91,7 @@ const batch = () => ({
   id: crypto.randomUUID(),
   dateCode: '',
   lotCode: '',
-  quantity: undefined as unknown as number,
+  quantity: 0,
 })
 const omittedLines = new Map<string, ReceiptLine>()
 const candidateLines = computed(() =>
@@ -190,7 +190,11 @@ function remaining(line: ReceiptLine) {
   return order ? remainingQuantity(store.state, order.id, line.lineId) : 0
 }
 function syncQuantity(line: ReceiptLine) {
-  line.arrived = line.batches.reduce((sum, batch) => sum + (Number(batch.quantity) || 0), 0)
+  // 清空输入时按 0 处理；本次不入库的产品允许保持 0。
+  line.batches.forEach((batch) => {
+    batch.quantity = Math.max(0, Math.trunc(Number(batch.quantity) || 0))
+  })
+  line.arrived = line.batches.reduce((sum, batch) => sum + batch.quantity, 0)
   dirty.value = true
 }
 function addBatch(line: ReceiptLine) {
@@ -527,20 +531,18 @@ async function save() {
               ></el-table-column
             >
             <el-table-column width="170" align="right"
-              ><template #header
-                >入库数量<span v-if="!view" class="inbound-required"> *</span></template
+              ><template #header>入库数量</template
               ><template #default="{ row }"
                 ><strong v-if="view">{{ row.batch.quantity.toLocaleString('zh-CN') }}</strong
                 ><el-input-number
                   v-else
                   v-model="row.batch.quantity"
-                  :min="1"
+                  :min="0"
                   :max="Math.min(100000000, remaining(row.line))"
                   :precision="0"
                   :step="100"
                   controls-position="right"
-                  placeholder="必填"
-                  aria-required="true"
+                  placeholder="0"
                   aria-label="入库数量"
                   @change="syncQuantity(row.line)" /></template
             ></el-table-column>
@@ -555,6 +557,9 @@ async function save() {
                     @click="deleteBatch(row.line, row.index)" /></el-tooltip></template
             ></el-table-column>
           </el-table>
+          <p v-if="!view" class="purchase-tip">
+            本次不入库的产品填 0；数量大于 0 的批次需填写 Date Code 和 Lot Code，且至少一个产品入库数量须大于 0。
+          </p>
         </section>
       </div>
       <section class="inbound-confirm-section">

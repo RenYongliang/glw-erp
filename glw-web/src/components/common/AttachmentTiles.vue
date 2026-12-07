@@ -70,7 +70,9 @@ function pick(event: Event, type: string) {
           class="attachment-tile-body"
           :href="file.url"
           :download="file.name"
-          :aria-label="'下载 ' + file.name"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="'打开或下载 ' + file.name"
         >
           <el-icon class="attachment-tile-icon"><Document /></el-icon>
           <span class="attachment-tile-name">{{ file.name }}</span>

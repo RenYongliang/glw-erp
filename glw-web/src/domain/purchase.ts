@@ -459,8 +459,17 @@ export function validateReceipt(receipt: PurchaseReceipt, state: PurchaseState) 
     const order = orders.find(o => o.lines.some(p => p.id === l.lineId))
     if (!order) return '入库明细不属于所选采购订单'
     const batches = l.batches ?? []
-    if (!batches.length || batches.some((batch) => !Number.isSafeInteger(batch.quantity) || batch.quantity <= 0))
-      return '请填写批次入库数量，数量必须是正整数'
+    // 清空输入按 0 处理；本次不入库的产品允许为 0。
+    batches.forEach((batch) => {
+      if (
+        batch.quantity == null ||
+        String(batch.quantity).trim() === '' ||
+        !Number.isFinite(Number(batch.quantity))
+      )
+        batch.quantity = 0
+    })
+    if (!batches.length || batches.some((batch) => !Number.isSafeInteger(batch.quantity) || batch.quantity < 0))
+      return '入库数量须为 0 至 100000000 的整数'
     l.arrived = batches.reduce((sum, batch) => sum + Math.max(0, batch.quantity), 0)
     if (
       !order.lines.some((p) => p.id === l.lineId) ||

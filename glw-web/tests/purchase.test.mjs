@@ -205,15 +205,35 @@ test('receipt quantities are summed per date and lot, with missing codes and dup
   assert.match(validateReceipt(r, s), /待入库/)
 })
 
-test('every receipt batch requires a positive integer quantity', () => {
-  for (const quantity of [undefined, null, NaN, 0, -1, 1.5]) {
+test('receipt batch quantities allow zero but reject invalid numbers', () => {
+  for (const quantity of [undefined, null, NaN]) {
+    const r = receipt()
+    r.lines[0].rejected = 0
+    r.lines[0].batches[0].quantity = quantity
+    assert.match(validateReceipt(r, state()), /本次入库数量须大于 0/)
+  }
+  for (const quantity of [-1, 1.5]) {
     const r = receipt()
     r.lines[0].batches[0].quantity = quantity
-    assert.match(validateReceipt(r, state()), /批次入库数量/)
+    assert.match(validateReceipt(r, state()), /入库数量须为/)
   }
   const r = receipt()
   r.lines[0].batches = []
-  assert.match(validateReceipt(r, state()), /批次入库数量/)
+  assert.match(validateReceipt(r, state()), /入库数量须为/)
+})
+
+test('one product can be zero when another product is actually inbound', () => {
+  const s = state()
+  s.orders[0].lines.push({ id: 'l2', productId: 'p2', quantity: 2, price: 0.2, tax: 13 })
+  const r = receipt()
+  r.lines = [
+    { lineId: 'l1', arrived: 0, rejected: 0, batches: [{ id: 'b1', dateCode: '', lotCode: '', quantity: 0 }] },
+    { lineId: 'l2', arrived: 2, rejected: 0, batches: [{ id: 'b2', dateCode: '2618', lotCode: 'LOT-B', quantity: 2 }] },
+  ]
+  assert.equal(validateReceipt(r, s), '')
+
+  r.lines[1].batches[0].quantity = 0
+  assert.match(validateReceipt(r, s), /本次入库数量须大于 0/)
 })
 
 test('returns never count unconfirmed receipts or already returned goods', () => {

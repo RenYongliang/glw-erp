@@ -488,7 +488,7 @@ function addProducts() {
 function orderLine(lineId: string) {
   return linkedOrder.value?.lines.find((l) => l.id === lineId)
 }
-function newBatch(quantity = 1): ReceiptBatch {
+function newBatch(quantity = 0): ReceiptBatch {
   return {
     id: crypto.randomUUID(),
     dateCode: '',
@@ -497,7 +497,11 @@ function newBatch(quantity = 1): ReceiptBatch {
   }
 }
 function syncLine(line: ReceiptLine) {
-  line.arrived = line.batches.reduce((sum, batch) => sum + Math.max(0, batch.quantity), 0)
+  // 清空输入时按 0 处理；本次不入库的产品允许保持 0。
+  line.batches.forEach((batch) => {
+    batch.quantity = Math.max(0, Math.trunc(Number(batch.quantity) || 0))
+  })
+  line.arrived = line.batches.reduce((sum, batch) => sum + batch.quantity, 0)
 }
 function batchTotal(line: ReceiptLine) {
   return line.batches.reduce((sum, batch) => sum + Math.max(0, batch.quantity), 0)
@@ -928,6 +932,9 @@ function quickFill() {
         </el-table-column>
       </el-table>
       <div v-else class="purchase-receipt-products">
+        <p v-if="!view" class="purchase-tip">
+          本次不入库的产品填 0；数量大于 0 的批次需填写 Date Code 和 Lot Code，且至少一个产品入库数量须大于 0。
+        </p>
         <article v-for="(row, productIndex) in receipt.lines" :key="row.lineId" class="purchase-receipt-product">
           <header class="purchase-receipt-product-heading">
             <div class="purchase-receipt-product-identity">
@@ -952,7 +959,7 @@ function quickFill() {
               <table v-if="row.batches.length" class="purchase-batch-table" aria-label="入库批次明细">
                 <colgroup><col class="purchase-batch-index-col" /><col class="purchase-batch-date-col" /><col /><col class="purchase-batch-quantity-col" /><col class="purchase-batch-action-col" /></colgroup>
                 <thead><tr class="purchase-batch-columns">
-                  <th scope="col">#</th><th scope="col"><span class="purchase-batch-required">*</span>Date Code <small>日期码</small></th><th scope="col"><span class="purchase-batch-required">*</span>Lot Code <small>原厂批次号</small></th><th scope="col" class="purchase-batch-number-heading"><span class="purchase-batch-required">*</span>入库数量</th><th scope="col">操作</th>
+                  <th scope="col">#</th><th scope="col"><span class="purchase-batch-required">*</span>Date Code <small>日期码</small></th><th scope="col"><span class="purchase-batch-required">*</span>Lot Code <small>原厂批次号</small></th><th scope="col" class="purchase-batch-number-heading">入库数量</th><th scope="col">操作</th>
                 </tr></thead>
                 <tbody class="purchase-batch-list">
                 <tr
@@ -988,13 +995,12 @@ function quickFill() {
                       v-model="batch.quantity"
                       class="purchase-batch-quantity"
                       :disabled="view || !!props.receipt?.confirmed || saving"
-                      :min="1"
+                      :min="0"
                       :max="remainingQuantity(store.state, receipt.orderId, row.lineId, receipt.id)"
                       :step="100"
                       :precision="0"
                       controls-position="right"
-                      required
-                      aria-required="true"
+                      placeholder="0"
                       aria-label="批次本次入库数量"
                       @update:model-value="() => { syncLine(row); dirty = true }"
                     />
