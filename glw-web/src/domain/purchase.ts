@@ -333,6 +333,23 @@ export function receiptLineQuantity(receipt: PurchaseReceipt, lineId: string) {
 export function receiptOrderIds(receipt: PurchaseReceipt): string[] {
   return receipt.orderIds ?? (receipt.orderId ? [receipt.orderId] : [])
 }
+/**
+ * 本次入库实际分配了正数量的采购单。
+ * 单订单入库的明细行可能没有 orderId，用入库单自身的订单号兜底；
+ * 全部数量为 0 的采购单不进入请求，避免后端要求每个关联采购单都有明细。
+ */
+export function receiptAllocatedOrderIds(receipt: PurchaseReceipt): string[] {
+  const positiveLines = receipt.lines.filter((line) =>
+    line.batches.some((batch) => batch.quantity > 0),
+  )
+  if (!positiveLines.length) return []
+  const allocated = new Set(
+    positiveLines.map((line) => line.orderId).filter((id): id is string => !!id),
+  )
+  const orderIds = receiptOrderIds(receipt)
+  if (!allocated.size && orderIds.length === 1) return orderIds
+  return orderIds.filter((id) => allocated.has(id))
+}
 export function receiptMatchesOrder(receipt: PurchaseReceipt, orderId: string) {
   return receiptOrderIds(receipt).includes(orderId)
 }

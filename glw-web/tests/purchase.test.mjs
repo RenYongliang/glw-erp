@@ -8,6 +8,7 @@ import {
   receiptOrders,
   purchaseLineProductText,
   products,
+  receiptAllocatedOrderIds,
   validateReceipt,
   remainingQuantity,
   pendingDeliveryQuantity,
@@ -261,4 +262,33 @@ test('document numbers skip existing sequences and amount uppercase handles grou
 test('unit prices keep four decimal places', () => {
   assert.equal(unitPrice(0.075), '0.0750')
   assert.equal(unitPrice(0.45), '0.4500')
+})
+
+test('inbound request includes orders with positive quantities', () => {
+  const single = {
+    id: 'r1',
+    code: '',
+    orderId: 'o1',
+    warehouse: '',
+    lines: [
+      { lineId: 'l1', arrived: 1, rejected: 0, batches: [{ quantity: 0 }] },
+      { lineId: 'l2', arrived: 2, rejected: 0, batches: [{ quantity: 2 }] },
+    ],
+  }
+  // 单订单入库的明细行没有 orderId 时，用入库单自身的 orderId 兜底。
+  assert.deepEqual(receiptAllocatedOrderIds(single), ['o1'])
+
+  single.lines.forEach((line) => (line.batches[0].quantity = 0))
+  assert.deepEqual(receiptAllocatedOrderIds(single), [])
+
+  const multi = {
+    ...single,
+    orderId: 'o1',
+    orderIds: ['o1', 'o2'],
+    lines: [
+      { orderId: 'o1', lineId: 'l1', arrived: 1, rejected: 0, batches: [{ quantity: 1 }] },
+      { orderId: 'o2', lineId: 'l2', arrived: 0, rejected: 0, batches: [{ quantity: 0 }] },
+    ],
+  }
+  assert.deepEqual(receiptAllocatedOrderIds(multi), ['o1'])
 })

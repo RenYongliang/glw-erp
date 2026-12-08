@@ -453,6 +453,7 @@ function chooseOrder(o: PurchaseOrder) {
     .map((l) => {
       const remaining = remainingQuantity(store.state, o.id, l.id, receipt.value.id)
       return {
+        orderId: o.id,
         lineId: l.id,
         arrived: remaining,
         rejected: 0,

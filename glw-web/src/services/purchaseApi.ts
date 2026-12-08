@@ -1,5 +1,5 @@
 import { apiRequest } from './api'
-import { receiptOrderIds, type PurchaseOrder, type PurchaseReceipt, type ReceiptLine } from '../domain/purchase'
+import { receiptAllocatedOrderIds, type PurchaseOrder, type PurchaseReceipt, type ReceiptLine } from '../domain/purchase'
 
 interface PageResponse<T> {
   records: T[]
@@ -306,16 +306,10 @@ export async function createInboundOrder(receipt: PurchaseReceipt) {
       })),
   )
   if (!allocations.length) throw Error('请填写至少一个入库批次')
-  // 全部产品都填 0 的采购单不进入本次入库单，避免后端校验“每个关联采购单都必须有明细”。
-  const allocatedOrderIds = new Set(
-    receipt.lines
-      .filter((line) => line.batches.some((batch) => batch.quantity > 0))
-      .map((line) => String(line.orderId)),
-  )
+  const purchaseOrderIds = receiptAllocatedOrderIds(receipt).map(Number)
+  if (!purchaseOrderIds.length) throw Error('请选择至少一个采购订单并填写本次入库数量')
   const request: InboundOrderCreateRequest = {
-    purchaseOrderIds: receiptOrderIds(receipt)
-      .filter((id) => allocatedOrderIds.has(String(id)))
-      .map(Number),
+    purchaseOrderIds,
     requestKey: receipt.requestKey || crypto.randomUUID(),
     inboundTime: receipt.receivedAt ? (receipt.receivedAt.length === 10 ? `${receipt.receivedAt}T00:00:00` : receipt.receivedAt.replace(' ', 'T')) : undefined,
     allocations,

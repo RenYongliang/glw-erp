@@ -828,6 +828,7 @@ function confirmImport() {
         )
           throw Error('同一入库单的仓库及质检信息必须一致')
         receipt.lines.push({
+          orderId: o.id,
           lineId: line.id,
           arrived: Math.max(0, Number(r['到货数量']) - Number(r['不合格数量'])),
           rejected: Number(r['不合格数量']),
