@@ -76,7 +76,7 @@ public class FinanceStatementServiceImpl extends ServiceImpl<FinStatementMapper,
         if (profile == null) throw bad("该往来单位尚未建立结算档案，请先到「结算档案」添加后再出单");
         List<Statement> created = new ArrayList<>();
         for (BillingCalendar.Cycle cycle : BillingCalendar.cycles(items, profile)) {
-            created.add(createStatement(cycle, input.getRemark(), false));
+            created.add(createStatement(cycle, input.getRemark(), false, profile));
         }
         return created;
     }
@@ -84,11 +84,16 @@ public class FinanceStatementServiceImpl extends ServiceImpl<FinStatementMapper,
     /**
      * 出一个账单周期对应的对账单：期间、结算月、出单日与到期日都按客户结算档案计算并快照。
      */
-    private Statement createStatement(BillingCalendar.Cycle cycle, String remark, boolean auto) {
+    private Statement createStatement(BillingCalendar.Cycle cycle, String remark, boolean auto,
+                                      FinanceModels.Profile profile) {
         OpenItem first = cycle.items().getFirst();
         var statement = new Statement();
         statement.setDirection(first.getDirection()); statement.setPartnerId(first.getPartnerId());
-        statement.setPartnerName(first.getPartnerName()); statement.setCurrency(first.getCurrency());
+        // 往来单位名称统一取最新档案的全称，避免业务单据快照里的简称混进对账单。
+        String partnerName = profile.getPartnerName();
+        statement.setPartnerName(partnerName == null || partnerName.isBlank()
+                ? first.getPartnerName() : partnerName);
+        statement.setCurrency(first.getCurrency());
         statement.setPeriod(cycle.periodLabel());
         statement.setSettleMonth(cycle.endMonth().toString());
         statement.setPeriodStart(cycle.periodStart()); statement.setPeriodEnd(cycle.periodEnd());
@@ -134,7 +139,7 @@ public class FinanceStatementServiceImpl extends ServiceImpl<FinStatementMapper,
                 if (items.isEmpty()) continue;
                 for (BillingCalendar.Cycle cycle : BillingCalendar.cycles(items, profile)) {
                     if (!cycle.periodEnd().isBefore(today) || cycle.issueDate().isAfter(today)) continue;
-                    createStatement(cycle, "自动出单", true);
+                    createStatement(cycle, "自动出单", true, profile);
                     created++;
                 }
             }
