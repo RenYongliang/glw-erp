@@ -43,6 +43,10 @@ public class Customer {
     @TableField("contact_phone")
     private String contactPhone;
 
+    /** 客户座机。 */
+    @TableField("landline")
+    private String landline;
+
     /** 结算类型。 */
     @TableField("settle_type")
     private String settleType;

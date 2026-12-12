@@ -46,7 +46,7 @@ public class LayoutStatementRenderer {
     private static final Set<String> SCALARS = Set.of(
             "company.name", "company.taxNo", "company.bankName", "company.bankAccount",
             "company.phone", "company.contact",
-            "partner.name", "partner.contact", "partner.phone", "partner.address",
+            "partner.name", "partner.contact", "partner.phone", "partner.landline", "partner.address",
             "header.statementNo", "header.direction", "header.period", "header.periodLabel",
             "header.periodStart", "header.periodEnd", "header.dueDate", "header.dueDateLabel",
             "header.statementDate", "header.statementDateLabel", "header.currency",
@@ -420,6 +420,7 @@ public class LayoutStatementRenderer {
         put(values, "partner.name", model.partner().name());
         put(values, "partner.contact", model.partner().contact());
         put(values, "partner.phone", model.partner().phone());
+        put(values, "partner.landline", model.partner().landline());
         put(values, "header.statementNo", model.header().statementNo());
         put(values, "header.direction", model.header().direction());
         put(values, "header.period", model.header().period());

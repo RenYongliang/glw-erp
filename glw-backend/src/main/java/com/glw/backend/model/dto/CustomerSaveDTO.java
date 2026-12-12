@@ -11,6 +11,7 @@ public class CustomerSaveDTO {
     @Size(max = 255) private String address;
     @Size(max = 32) private String contact;
     @Size(max = 11) private String contactPhone;
+    @Size(max = 32) private String landline;
     @Size(max = 64) private String settleType;
     @PositiveOrZero private Integer version;
 }

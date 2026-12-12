@@ -19,6 +19,8 @@ public enum AttachmentCategory {
     INBOUND_RECEIPT("收货回签", AttachmentBizType.INBOUND_ORDER, true),
     INBOUND_PHOTO("入库照片", AttachmentBizType.INBOUND_ORDER, true),
     OUTBOUND_PHOTO("发货照片", AttachmentBizType.OUTBOUND_ORDER, true),
+    /** 收款/付款水单、银行回单等凭证。 */
+    PAYMENT_VOUCHER("收付款凭证", AttachmentBizType.FIN_PAYMENT, true),
     /** 销售、采购、出入库共用的自由附件。 */
     OTHER("其他", null, true);
 

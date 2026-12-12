@@ -15,8 +15,8 @@ public record StatementRenderModel(Company company, Partner partner, Header head
     public record Company(String name, String taxNo, String bankName, String bankAccount,
                           String phone, String contact) {}
 
-    /** 往来单位信息，联系人/电话来自客户或供应商档案。 */
-    public record Partner(String name, String contact, String phone) {}
+    /** 往来单位信息，联系人/电话/座机来自客户或供应商档案。 */
+    public record Partner(String name, String contact, String phone, String landline) {}
 
     public record Header(String statementNo, String direction, String period, String periodLabel,
                          LocalDate periodStart, LocalDate periodEnd,

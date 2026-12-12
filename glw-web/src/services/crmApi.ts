@@ -9,6 +9,7 @@ export interface CustomerRecord {
   address: string | null
   contact: string | null
   contactPhone: string | null
+  landline: string | null
   settleType: string | null
   category: string | null
 }

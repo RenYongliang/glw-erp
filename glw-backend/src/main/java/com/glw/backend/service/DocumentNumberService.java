@@ -5,6 +5,7 @@ import com.glw.backend.common.ErrorCode;
 import com.glw.backend.mapper.DocumentNumberMapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -43,10 +44,22 @@ public class DocumentNumberService {
     public String next(Kind kind, LocalDateTime businessTime) {
         LocalDate date = (businessTime == null ? LocalDateTime.now() : businessTime).toLocalDate();
         String prefix = kind.prefix + date.format(DateTimeFormatter.BASIC_ISO_DATE);
+        return allocate(kind, date, prefix, "该类型当日单据流水号已用完（最多 999 单）");
+    }
+
+    /** 按月编号：AR/AP + yyyyMM + 3 位月流水，例如 AR202607001。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String nextMonth(Kind kind, YearMonth month) {
+        LocalDate date = month.atDay(1);
+        String prefix = kind.prefix + month.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        return allocate(kind, date, prefix, "该类型当月单据流水号已用完（最多 999 单）");
+    }
+
+    private String allocate(Kind kind, LocalDate date, String prefix, String overflowMessage) {
         mapper.ensureCounter(kind.prefix, date);
         int current = mapper.lockCounter(kind.prefix, date);
         int next = Math.max(current, mapper.existingMax(kind.table, kind.column, prefix)) + 1;
-        if (next > 999) throw new BusinessException(ErrorCode.CONFLICT, "该类型当日单据流水号已用完（最多 999 单）");
+        if (next > 999) throw new BusinessException(ErrorCode.CONFLICT, overflowMessage);
         mapper.updateCounter(kind.prefix, date, next);
         return prefix + String.format("%03d", next);
     }

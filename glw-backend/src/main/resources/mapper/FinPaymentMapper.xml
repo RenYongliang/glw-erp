@@ -60,4 +60,12 @@
     SELECT COALESCE(SUM(amount), 0) FROM fin_payment
     WHERE direction=#{direction} AND order_id=#{orderId} AND status&lt;&gt;'VOID'
   </select>
+  <select id="idsForOrder" resultType="long">
+    SELECT DISTINCT p.id
+    FROM fin_payment p
+    LEFT JOIN fin_allocation a ON a.payment_id=p.id AND a.status='ACTIVE'
+    LEFT JOIN fin_open_item oi ON oi.id=a.open_item_id
+    WHERE p.direction=#{direction} AND p.status!='VOID'
+      AND (p.order_id=#{orderId} OR oi.order_id=#{orderId})
+  </select>
 </mapper>

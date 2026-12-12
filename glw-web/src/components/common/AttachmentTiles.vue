@@ -35,7 +35,7 @@ function filesOf(type: string) {
 }
 
 function canAdd(slot: AttachmentTypeDef) {
-  return keepsUploadSlot(slot) || filesOf(slot.key).length === 0
+  return slot.upload !== false && (keepsUploadSlot(slot) || filesOf(slot.key).length === 0)
 }
 
 function pick(event: Event, type: string) {

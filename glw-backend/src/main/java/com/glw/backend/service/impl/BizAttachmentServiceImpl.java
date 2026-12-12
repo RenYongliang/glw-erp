@@ -7,9 +7,11 @@ import com.glw.backend.common.BusinessException;
 import com.glw.backend.common.ErrorCode;
 import com.glw.backend.config.MinioProperties;
 import com.glw.backend.mapper.BizAttachmentMapper;
+import com.glw.backend.mapper.FinPaymentMapper;
 import com.glw.backend.mapper.PurchaseOrderMapper;
 import com.glw.backend.mapper.SalesOrderMapper;
 import com.glw.backend.model.entity.BizAttachment;
+import com.glw.backend.model.entity.FinPayment;
 import com.glw.backend.model.enums.AttachmentBizType;
 import com.glw.backend.model.enums.AttachmentCategory;
 import com.glw.backend.model.vo.AttachmentVO;
@@ -50,6 +52,7 @@ public class BizAttachmentServiceImpl extends ServiceImpl<BizAttachmentMapper, B
     private final PurchaseOrderMapper purchaseOrderMapper;
     private final com.glw.backend.mapper.InboundOrderMapper inboundOrderMapper;
     private final com.glw.backend.mapper.OutboundOrderMapper outboundOrderMapper;
+    private final FinPaymentMapper finPaymentMapper;
     private final AttachmentStorage storage;
     private final MinioProperties properties;
 
@@ -58,12 +61,14 @@ public class BizAttachmentServiceImpl extends ServiceImpl<BizAttachmentMapper, B
             PurchaseOrderMapper purchaseOrderMapper,
             com.glw.backend.mapper.InboundOrderMapper inboundOrderMapper,
             com.glw.backend.mapper.OutboundOrderMapper outboundOrderMapper,
+            FinPaymentMapper finPaymentMapper,
             AttachmentStorage storage,
             MinioProperties properties) {
         this.salesOrderMapper = salesOrderMapper;
         this.purchaseOrderMapper = purchaseOrderMapper;
         this.inboundOrderMapper = inboundOrderMapper;
         this.outboundOrderMapper = outboundOrderMapper;
+        this.finPaymentMapper = finPaymentMapper;
         this.storage = storage;
         this.properties = properties;
     }
@@ -75,6 +80,27 @@ public class BizAttachmentServiceImpl extends ServiceImpl<BizAttachmentMapper, B
                         Wrappers.<BizAttachment>lambdaQuery()
                                 .eq(BizAttachment::getBizType, type.name())
                                 .eq(BizAttachment::getBizId, bizId)
+                                .eq(BizAttachment::getIsRemoved, false)
+                                .orderByAsc(BizAttachment::getId))
+                .stream()
+                .map(this::toVO)
+                .toList();
+    }
+
+    @Override
+    public List<AttachmentVO> listOrderPaymentVouchers(String bizType, Long bizId) {
+        var type = AttachmentBizType.of(bizType);
+        if (type != AttachmentBizType.SALES_ORDER && type != AttachmentBizType.PURCHASE_ORDER) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "仅订单支持汇总收付款凭证");
+        }
+        String direction = type == AttachmentBizType.SALES_ORDER ? "AR" : "AP";
+        List<Long> paymentIds = finPaymentMapper.idsForOrder(direction, bizId);
+        if (paymentIds.isEmpty()) return List.of();
+        return list(
+                        Wrappers.<BizAttachment>lambdaQuery()
+                                .eq(BizAttachment::getBizType, AttachmentBizType.FIN_PAYMENT.name())
+                                .in(BizAttachment::getBizId, paymentIds)
+                                .eq(BizAttachment::getCategory, AttachmentCategory.PAYMENT_VOUCHER.name())
                                 .eq(BizAttachment::getIsRemoved, false)
                                 .orderByAsc(BizAttachment::getId))
                 .stream()
@@ -212,6 +238,12 @@ public class BizAttachmentServiceImpl extends ServiceImpl<BizAttachmentMapper, B
                 var order = outboundOrderMapper.selectById(bizId);
                 if (order == null) throw new BusinessException(ErrorCode.NOT_FOUND, "出库单不存在");
                 yield new OrderInfo(order.getOutboundOrderNo(), order.getCustomerName(), "客户");
+            }
+            case FIN_PAYMENT -> {
+                FinPayment payment = finPaymentMapper.selectById(bizId);
+                if (payment == null) throw new BusinessException(ErrorCode.NOT_FOUND, "收付款单不存在");
+                yield new OrderInfo(payment.getPaymentNo(), payment.getPartnerName(),
+                        "AR".equals(payment.getDirection()) ? "客户" : "供应商");
             }
         };
     }

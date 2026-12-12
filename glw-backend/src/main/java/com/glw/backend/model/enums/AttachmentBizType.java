@@ -8,7 +8,9 @@ public enum AttachmentBizType {
     SALES_ORDER,
     PURCHASE_ORDER,
     INBOUND_ORDER,
-    OUTBOUND_ORDER;
+    OUTBOUND_ORDER,
+    /** 收付款单凭证；订单附件页通过关联收款/付款汇总展示。 */
+    FIN_PAYMENT;
 
     public static AttachmentBizType of(String value) {
         for (var type : values()) {

@@ -17,6 +17,7 @@ import { financeApi, financeStatementJumpKey, type OpenItem } from "../../servic
 import {
   deleteOrderAttachment,
   fetchOrderAttachments,
+  fetchOrderPaymentVouchers,
   uploadOrderAttachment,
   type AttachmentVO,
 } from "../../services/attachmentApi";
@@ -763,8 +764,11 @@ async function loadAttachments() {
   attachmentsLoading.value = true;
   attachmentError.value = "";
   try {
-    const rows = await fetchOrderAttachments("SALES_ORDER", Number(order.value.id));
-    attachments.value = rows.map(toAttachment);
+    const [rows, vouchers] = await Promise.all([
+      fetchOrderAttachments("SALES_ORDER", Number(order.value.id)),
+      fetchOrderPaymentVouchers("SALES_ORDER", Number(order.value.id)),
+    ]);
+    attachments.value = [...rows, ...vouchers].map(toAttachment);
   } catch (e) {
     attachmentError.value = e instanceof Error ? e.message : "附件加载失败";
   } finally {

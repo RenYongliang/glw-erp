@@ -14,6 +14,8 @@ export interface AttachmentTypeDef {
    * unlimited=不限数量，始终保留一个加号占位。
    */
   slots?: 'fixed' | 'shipments' | 'receipts' | 'statements' | 'unlimited'
+  /** false 表示只读展示，不提供上传槽位（如从财务汇总来的收付款凭证）。 */
+  upload?: boolean
 }
 
 export const SALES_ATTACHMENT_TYPES: AttachmentTypeDef[] = [
@@ -23,6 +25,7 @@ export const SALES_ATTACHMENT_TYPES: AttachmentTypeDef[] = [
   { key: 'DELIVERY_RECEIPT', label: '发货回签', slots: 'shipments' },
   { key: 'STATEMENT', label: '对账单', slots: 'statements' },
   { key: 'STATEMENT_SIGNED', label: '对账单回签', slots: 'statements' },
+  { key: 'PAYMENT_VOUCHER', label: '收付款凭证', slots: 'unlimited', upload: false },
   { key: 'OTHER', label: '其他', slots: 'unlimited' },
 ]
 
@@ -32,6 +35,7 @@ export const PURCHASE_ATTACHMENT_TYPES: AttachmentTypeDef[] = [
   { key: 'SUPPLIER_QUOTE', label: '供应商报价单', slots: 'fixed' },
   { key: 'RECEIPT_SIGN', label: '收货回签', slots: 'receipts' },
   { key: 'INVOICE', label: '发票', slots: 'receipts' },
+  { key: 'PAYMENT_VOUCHER', label: '收付款凭证', slots: 'unlimited', upload: false },
   { key: 'OTHER', label: '其他', slots: 'unlimited' },
 ]
 

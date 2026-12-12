@@ -100,7 +100,7 @@ public final class FinanceModels {
     }
     @Data public static class PartnerInfo {
         private Long id;
-        private String name, contact, phone;
+        private String name, contact, phone, landline;
     }
     @Data public static class StatementTemplate {
         private Long id, partnerId;

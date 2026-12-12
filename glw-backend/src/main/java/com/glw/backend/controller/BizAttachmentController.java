@@ -33,6 +33,12 @@ public class BizAttachmentController {
         return ApiResponse.ok(attachmentService.listAttachments(bizType, bizId));
     }
 
+    @GetMapping("/payment-vouchers")
+    public ApiResponse<List<AttachmentVO>> paymentVouchers(
+            @RequestParam String bizType, @RequestParam Long bizId) {
+        return ApiResponse.ok(attachmentService.listOrderPaymentVouchers(bizType, bizId));
+    }
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<AttachmentVO> upload(
             @RequestParam String bizType,

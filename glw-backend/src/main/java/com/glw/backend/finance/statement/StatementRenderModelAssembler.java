@@ -48,8 +48,9 @@ public class StatementRenderModelAssembler {
         // 名称用对账单快照，往来单位改名不影响历史对账单；联系人和电话取最新档案。
         String name = statement.getPartnerName() != null && !statement.getPartnerName().isBlank()
                 ? statement.getPartnerName() : info == null ? "" : nz(info.getName());
-        if (info == null) return new StatementRenderModel.Partner(nz(name), "", "");
-        return new StatementRenderModel.Partner(nz(name), nz(info.getContact()), nz(info.getPhone()));
+        if (info == null) return new StatementRenderModel.Partner(nz(name), "", "", "");
+        return new StatementRenderModel.Partner(nz(name), nz(info.getContact()), nz(info.getPhone()),
+                nz(info.getLandline()));
     }
 
     private StatementRenderModel.Header header(Statement statement, List<OpenItem> items) {

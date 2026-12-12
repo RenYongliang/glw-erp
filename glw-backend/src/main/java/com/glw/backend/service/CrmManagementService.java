@@ -77,7 +77,8 @@ public class CrmManagementService {
                     .set(Customer::getName, name).set(Customer::getShortName, input.getShortName())
                     .set(Customer::getCategory, input.getCategory())
                     .set(Customer::getAddress, input.getAddress()).set(Customer::getContact, input.getContact())
-                    .set(Customer::getContactPhone, input.getContactPhone()).set(Customer::getSettleType, input.getSettleType())
+                    .set(Customer::getContactPhone, input.getContactPhone())
+                    .set(Customer::getLandline, input.getLandline()).set(Customer::getSettleType, input.getSettleType())
                     .set(Customer::getVersion, input.getVersion() + 1));
             requireChanged(changed);
         }

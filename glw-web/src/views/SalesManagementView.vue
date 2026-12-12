@@ -27,6 +27,7 @@ import { brandOptions, packageTypeOptions, partNoOptions, productFilterOptions, 
 import { fetchSalesProducts } from "../services/productApi";
 import { orderStatusBadge } from "../domain/orderStatusBadge";
 import SalesRecordDialog from "../components/sales/SalesRecordDialog.vue";
+import CopyTextButton from "../components/common/CopyTextButton.vue";
 import MultiOrderOutboundDialog from "../components/sales/MultiOrderOutboundDialog.vue";
 import DeliveryNoteActions from "../components/sales/DeliveryNoteActions.vue";
 import { useSalesStore } from "../stores/sales";
@@ -1163,7 +1164,7 @@ function confirmImport() {
                       @click="open(row, true)"
                     >
                       {{ display(row, c.key) }}</button
-                    ><el-tooltip
+                    ><CopyTextButton v-if="c.key === 'code'" :value="display(row, c.key)" /><el-tooltip
                       v-if="isOrder && c.key === 'code' && row.order && row.order.orderStatus !== '执行中'"
                       :content="row.order.orderStatus"
                       placement="top"

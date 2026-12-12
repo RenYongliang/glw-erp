@@ -20,6 +20,14 @@ import {
   type Summary,
 } from '../services/financeApi'
 import FinanceItemTable from '../components/finance/FinanceItemTable.vue'
+import CopyTextButton from '../components/common/CopyTextButton.vue'
+import AttachmentTiles from '../components/common/AttachmentTiles.vue'
+import type { AttachmentTypeDef } from '../domain/attachments'
+import {
+  fetchOrderAttachments,
+  uploadOrderAttachment,
+  type AttachmentVO,
+} from '../services/attachmentApi'
 import '../assets/purchase.css'
 
 const props = defineProps<{ kind: 'open-items' | 'statements' | 'payments' | 'profiles' }>()
@@ -50,6 +58,32 @@ const selected = ref<OpenItem[]>([]),
 const summary = ref<Summary>()
 const statementDetail = ref<StatementDetail>(),
   paymentDetail = ref<PaymentDetail>()
+const paymentVouchers = ref<AttachmentVO[]>([])
+type VoucherDraft = {
+  id?: number
+  name: string
+  url: string
+  type: string
+  fileSize?: number
+  file?: File
+}
+const voucherDrafts = ref<VoucherDraft[]>([])
+const paymentVoucherTypes = computed<AttachmentTypeDef[]>(() => [
+  {
+    key: 'PAYMENT_VOUCHER',
+    label: direction.value === 'AR' ? '收款凭证' : '付款凭证',
+    slots: 'unlimited',
+  },
+])
+const paymentVoucherTiles = computed<VoucherDraft[]>(() =>
+  paymentVouchers.value.map((item) => ({
+    id: item.id,
+    name: item.fileName,
+    url: item.downloadUrl,
+    type: 'PAYMENT_VOUCHER',
+    fileSize: item.fileSize,
+  })),
+)
 const statementOpen = ref(false),
   paymentOpen = ref(false),
   createOpen = ref(false),
@@ -448,9 +482,58 @@ function download() {
       )
   })
 }
+function clearVoucherDrafts() {
+  voucherDrafts.value.forEach((item) => URL.revokeObjectURL(item.url))
+  voucherDrafts.value = []
+}
+function addVoucherFiles(files: File[]) {
+  for (const file of files) {
+    if (file.size > 10 * 1024 * 1024) {
+      ElMessage.warning(`${file.name} 超过 10MB，未添加`)
+      continue
+    }
+    voucherDrafts.value.push({
+      name: file.name,
+      url: URL.createObjectURL(file),
+      type: 'PAYMENT_VOUCHER',
+      fileSize: file.size,
+      file,
+    })
+  }
+}
+function removeVoucherDraft(file: { url: string }) {
+  URL.revokeObjectURL(file.url)
+  voucherDrafts.value = voucherDrafts.value.filter((item) => item.url !== file.url)
+}
 function openPaymentForm() {
   paymentInput.value = newPayment()
+  clearVoucherDrafts()
   createOpen.value = true
+}
+async function loadPaymentVouchers(id?: number) {
+  if (!id) {
+    paymentVouchers.value = []
+    return
+  }
+  try {
+    paymentVouchers.value = await fetchOrderAttachments('FIN_PAYMENT', id)
+  } catch (e) {
+    paymentVouchers.value = []
+    ElMessage.error((e as Error).message)
+  }
+}
+async function uploadVouchers(paymentId: number) {
+  const failed: string[] = []
+  for (const item of voucherDrafts.value) {
+    if (!item.file) continue
+    try {
+      await uploadOrderAttachment('FIN_PAYMENT', paymentId, 'PAYMENT_VOUCHER', item.file)
+    } catch (e) {
+      failed.push(`${item.name}（${(e as Error).message}）`)
+    }
+  }
+  clearVoucherDrafts()
+  if (failed.length) ElMessage.warning(`部分凭证上传失败：${failed.join('；')}`)
 }
 function createPayment() {
   void action(async () => {
@@ -462,10 +545,12 @@ function createPayment() {
     )
       throw Error('请填写往来单位、收付款日期和金额')
     paymentDetail.value = await api.createPayment(paymentInput.value)
+    const paymentId = paymentDetail.value.payment.id
+    await uploadVouchers(paymentId)
     createOpen.value = false
     paymentOpen.value = true
     eligiblePage.value = 1
-    await Promise.all([load(), loadEligible()])
+    await Promise.all([load(), loadEligible(), loadPaymentVouchers(paymentId)])
   })
 }
 function showPayment(id: number) {
@@ -473,7 +558,7 @@ function showPayment(id: number) {
     paymentDetail.value = await api.payment(id)
     paymentOpen.value = true
     eligiblePage.value = 1
-    await loadEligible()
+    await Promise.all([loadEligible(), loadPaymentVouchers(id)])
   })
 }
 async function loadEligible() {
@@ -665,6 +750,7 @@ onBeforeUnmount(() => {
   generation++
   eligibleGeneration++
   clearTimeout(timer)
+  clearVoucherDrafts()
 })
 </script>
 
@@ -823,7 +909,8 @@ onBeforeUnmount(() => {
         ><template #default="{ row }"
           ><el-button link type="primary" @click="showStatement(row.id)">{{
             row.statementNo
-          }}</el-button></template
+          }}</el-button
+          ><CopyTextButton :value="row.statementNo" label="对账单号" /></template
         ></el-table-column
       >
       <el-table-column
@@ -1066,6 +1153,7 @@ onBeforeUnmount(() => {
       width="min(620px,96vw)"
       top="6vh"
       :close-on-click-modal="false"
+      @closed="clearVoucherDrafts"
       ><el-form label-position="top" class="finance-form" :disabled="busy"
         ><el-form-item label="往来单位" required
           ><el-select v-model="paymentInput.partnerId" filterable
@@ -1088,11 +1176,24 @@ onBeforeUnmount(() => {
             :controls="false" /></el-form-item
         ><el-form-item label="银行流水号"
           ><el-input v-model="paymentInput.bankReference" maxlength="128" /></el-form-item
+        ><el-form-item :label="direction === 'AR' ? '收款凭证' : '付款凭证'" class="finance-form-wide"
+          ><div class="finance-voucher-row">
+            <AttachmentTiles
+              :attachments="voucherDrafts"
+              :types="paymentVoucherTypes"
+              @upload="addVoucherFiles"
+              @remove="removeVoucherDraft"
+            />
+            <div class="finance-voucher-tip">
+              支持 PDF、图片、Excel、Word，单个文件不超过 10MB；保存后会同步到该订单的附件列表。
+            </div>
+          </div></el-form-item
         ><el-form-item label="备注" class="finance-form-wide"
           ><el-input
             v-model="paymentInput.remark"
             type="textarea"
-            maxlength="500" /></el-form-item></el-form
+            maxlength="500" /></el-form-item
+        ></el-form
       ><template #footer
         ><el-button :disabled="busy" @click="createOpen = false">取消</el-button
         ><el-button type="primary" :loading="busy" @click="createPayment">保存</el-button></template
@@ -1130,6 +1231,15 @@ onBeforeUnmount(() => {
             · 流水号 {{ paymentDetail.payment.bankReference }}</span
           ><span v-if="paymentDetail.payment.remark"> · {{ paymentDetail.payment.remark }}</span>
         </p>
+        <template v-if="paymentVouchers.length">
+          <h4>收付款凭证</h4>
+          <AttachmentTiles
+            :attachments="paymentVoucherTiles"
+            :types="paymentVoucherTypes"
+            :uploadable="false"
+            :removable="false"
+          />
+        </template>
         <h4>核销记录</h4>
         <el-table
           :data="paymentDetail.allocations"
@@ -1512,6 +1622,19 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1;
 }
+.finance-voucher-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.finance-voucher-tip {
+  flex: 0 1 260px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
 @media (max-width: 600px) {
   .finance-summary {
     gap: 14px 20px;
@@ -1524,6 +1647,13 @@ onBeforeUnmount(() => {
   }
   .finance-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .finance-voucher-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .finance-voucher-tip {
+    flex: 1 1 auto;
   }
 }
 </style>

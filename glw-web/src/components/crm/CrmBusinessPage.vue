@@ -26,7 +26,7 @@ const filtered = computed(() => {
   const query = keyword.value.trim().toLowerCase()
   if (isCustomer.value) return customers.value.filter(row => (!settlement.value || row.settleType === settlement.value)
     && (!category.value || (category.value === 'unclassified' ? !row.category : row.category === category.value))
-    && [row.name, row.shortName, row.category, row.address, row.contact, row.contactPhone, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
+    && [row.name, row.shortName, row.category, row.address, row.contact, row.contactPhone, row.landline, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
   return visits.value.filter(row => (!filterCustomer.value || row.customerId === filterCustomer.value)
     && (!stage.value || row.stage === stage.value)
     && (!dates.value?.length || (row.visitTime.slice(0, 10) >= dates.value[0]! && row.visitTime.slice(0, 10) <= dates.value[1]!))
@@ -56,7 +56,7 @@ watch(() => props.kind, () => { keyword.value = ''; settlement.value = ''; filte
 
 const editor = ref(false), editingCustomer = ref(false), readonly = ref(false), saving = ref(false)
 const editingId = ref<number>(), version = ref<number>(), form = ref<FormInstance>()
-const customerDraft = ref({ name: '', shortName: '', category: '', address: '', contact: '', contactPhone: '', settleType: '' })
+const customerDraft = ref({ name: '', shortName: '', category: '', address: '', contact: '', contactPhone: '', landline: '', settleType: '' })
 const visitDraft = ref({ customerId: undefined as number | undefined, visitTime: '', project: '', originalPartNo: '',
   productId: undefined as number | undefined, demandQuantity: undefined as number | undefined,
   unitPrice: undefined as number | undefined, taxIncluded: 1, progress: '', stage: '初次沟通', detail: '' })
@@ -72,7 +72,7 @@ const rules = computed(() => editingCustomer.value ? {
 function openCustomer(row?: CustomerRecord, read = false) {
   editingCustomer.value = true; readonly.value = read; editingId.value = row?.id; version.value = row?.version
   customerDraft.value = { name: row?.name || '', shortName: row?.shortName || '', category: row?.category || '', address: row?.address || '',
-    contact: row?.contact || '', contactPhone: row?.contactPhone || '', settleType: row?.settleType || '' }
+    contact: row?.contact || '', contactPhone: row?.contactPhone || '', landline: row?.landline || '', settleType: row?.settleType || '' }
   editor.value = true
 }
 function openVisit(row?: VisitRecord, read = false, customerId?: number) {
@@ -95,7 +95,9 @@ async function submit() {
     if (editingCustomer.value) await saveCustomer({ ...customerDraft.value, name: customerDraft.value.name.trim(), version: version.value }, editingId.value)
     else await saveVisit({ ...visitDraft.value, customerId: visitDraft.value.customerId!, productId: visitDraft.value.productId ?? null,
       demandQuantity: visitDraft.value.demandQuantity ?? null, unitPrice: visitDraft.value.unitPrice!, version: version.value }, editingId.value)
-    ElMessage.success('已保存'); editor.value = false; await load()
+    editor.value = false
+    ElMessage.success(editingCustomer.value ? '客户已保存' : '跟进记录已保存')
+    await load()
   } catch (e) { ElMessage.error((e as Error).message) }
   finally { saving.value = false }
 }
@@ -207,6 +209,7 @@ async function exportRows() {
         <el-table-column label="客户分类" width="110"><template #default="{ row }"><el-tag v-if="row.category" effect="plain" :style="{ color: categoryOptions.find(option => option.value === row.category)?.color }">{{ categoryOptions.find(option => option.value === row.category)?.label || row.category }}</el-tag><span v-else class="crm-unclassified">未分类</span></template></el-table-column>
         <el-table-column prop="contact" label="联系人" width="100" show-overflow-tooltip />
         <el-table-column prop="contactPhone" label="手机" width="135" />
+        <el-table-column prop="landline" label="座机" width="135" />
         <el-table-column prop="address" label="客户地址" min-width="220" show-overflow-tooltip />
         <el-table-column label="结算方式" width="115" show-overflow-tooltip><template #default="{ row }">{{ settlementLabel(row.settleType) }}</template></el-table-column>
         <el-table-column label="客件编码" width="100" align="center"><template #default="{ row }"><el-button link type="primary" @click="openCodes(row)">维护</el-button></template></el-table-column>
@@ -242,10 +245,11 @@ async function exportRows() {
         <el-form-item label="客户名称" prop="name" class="crm-full"><el-input v-model="customerDraft.name" maxlength="255" /></el-form-item>
         <el-form-item label="客户简称"><el-input v-model="customerDraft.shortName" maxlength="64" /></el-form-item>
         <el-form-item label="客户分类"><el-select v-model="customerDraft.category" clearable placeholder="选择客户分类"><el-option v-for="option in categoryOptions" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
+        <el-form-item label="客户座机"><el-input v-model="customerDraft.landline" maxlength="32" placeholder="如：0755-23283548" /></el-form-item>
         <el-form-item label="结算方式"><el-select v-model="customerDraft.settleType" filterable allow-create default-first-option clearable><el-option v-for="option in settlements" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
         <el-form-item label="联系人"><el-input v-model="customerDraft.contact" maxlength="32" /></el-form-item>
         <el-form-item label="联系人手机"><el-input v-model="customerDraft.contactPhone" maxlength="11" /></el-form-item>
-        <el-form-item label="客户地址" class="crm-full"><el-input v-model="customerDraft.address" maxlength="255" /></el-form-item>
+        <el-form-item label="客户地址" class="crm-full"><el-input v-model="customerDraft.address" type="textarea" :rows="2" maxlength="255" /></el-form-item>
       </template>
       <template v-else>
         <el-form-item label="客户" prop="customerId"><el-select v-model="visitDraft.customerId" filterable placeholder="选择客户"><el-option v-for="customer in customers" :key="customer.id" :label="customer.name" :value="customer.id" /></el-select></el-form-item>

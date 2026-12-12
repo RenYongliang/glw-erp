@@ -101,7 +101,12 @@ public class FinanceStatementServiceImpl extends ServiceImpl<FinStatementMapper,
             statement.setTemplateId(template.getId());
             statement.setTemplateVersion(template.getVersion());
         }
-        statement.setStatementNo(numbers.next("AR".equals(first.getDirection()) ? DocumentNumberService.Kind.STATEMENT_AR : DocumentNumberService.Kind.STATEMENT_AP, LocalDate.now().atStartOfDay()));
+        // 对账单号按账单所属月份编号（跨月账单取结束月），而不是按生成日期。
+        statement.setStatementNo(numbers.nextMonth(
+                "AR".equals(first.getDirection())
+                        ? DocumentNumberService.Kind.STATEMENT_AR
+                        : DocumentNumberService.Kind.STATEMENT_AP,
+                cycle.endMonth()));
         finStatementMapper.insertStatement(statement);
         for (OpenItem item : cycle.items()) {
             if (cycle.dueDate() != null) finOpenItemMapper.setDueDate(item.getId(), cycle.dueDate());

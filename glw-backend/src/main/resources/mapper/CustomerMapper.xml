@@ -9,6 +9,7 @@
         <result column="address" property="address" jdbcType="VARCHAR"/>
         <result column="contact" property="contact" jdbcType="VARCHAR"/>
         <result column="contact_phone" property="contactPhone" jdbcType="VARCHAR"/>
+        <result column="landline" property="landline" jdbcType="VARCHAR"/>
         <result column="settle_type" property="settleType" jdbcType="VARCHAR"/>
         <result column="version" property="version" jdbcType="INTEGER"/>
         <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
@@ -18,6 +19,6 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        `id`, `name`, `short_name`, `category`, `address`, `contact`, `contact_phone`, `settle_type`, `version`, `created_at`, `updated_at`, `created_by`, `updated_by`
+        `id`, `name`, `short_name`, `category`, `address`, `contact`, `contact_phone`, `landline`, `settle_type`, `version`, `created_at`, `updated_at`, `created_by`, `updated_by`
     </sql>
 </mapper>

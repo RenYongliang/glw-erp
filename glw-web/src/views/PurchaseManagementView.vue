@@ -27,6 +27,7 @@ import {
   CircleCloseFilled,
 } from '@element-plus/icons-vue'
 import PurchaseRecordDialog from '../components/purchase/PurchaseRecordDialog.vue'
+import CopyTextButton from '../components/common/CopyTextButton.vue'
 import InboundReceiptDialog from '../components/purchase/InboundReceiptDialog.vue'
 import PurchaseInboundHistoryDialog from '../components/purchase/PurchaseInboundHistoryDialog.vue'
 import MultiOrderInboundDialog from '../components/purchase/MultiOrderInboundDialog.vue'
@@ -1016,7 +1017,7 @@ function confirmImport() {
                       @click="open(row, true)"
                     >
                       {{ display(row, c.key) }}</button
-                    ><el-tooltip
+                    ><CopyTextButton v-if="c.key === 'code'" :value="display(row, c.key)" /><el-tooltip
                       v-if="isOrder && c.key === 'code' && row.order && row.order.orderStatus !== '执行中'"
                       :content="row.order.orderStatus"
                       placement="top"

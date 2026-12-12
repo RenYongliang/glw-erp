@@ -28,7 +28,8 @@ public final class StatementSampleData {
         return new StatementRenderModel(
                 new StatementRenderModel.Company("深圳光联微电子有限公司", "91440300MA5XXXXXXX",
                         "招商银行深圳分行", "7559 1234 5678 901", "0755-8888 6666", "张经理"),
-                new StatementRenderModel.Partner("深圳市铭泰电子信息科技有限公司", "李小姐", "0755-2666 8899"),
+                new StatementRenderModel.Partner("深圳市铭泰电子信息科技有限公司", "李小姐",
+                        "0755-2666 8899", "0755-2328 3548"),
                 new StatementRenderModel.Header("AR202609001", "AR", "2026-09", "2026年9月",
                         LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30),
                         LocalDate.of(2026, 10, 8), "10月8日",

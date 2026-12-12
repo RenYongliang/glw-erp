@@ -14,6 +14,7 @@ import { financeApi, financeStatementJumpKey, type OpenItem } from '../../servic
 import {
   deleteOrderAttachment,
   fetchOrderAttachments,
+  fetchOrderPaymentVouchers,
   uploadOrderAttachment,
   type AttachmentVO,
 } from '../../services/attachmentApi'
@@ -631,8 +632,9 @@ async function loadAttachments() {
   attachmentError.value = ''
   try {
     // 订单本身的附件 + 关联入库单的收货回签，统一展示在“收货回签”类型下。
-    const [rows, ...inboundGroups] = await Promise.all([
+    const [rows, vouchers, ...inboundGroups] = await Promise.all([
       fetchOrderAttachments('PURCHASE_ORDER', Number(order.value.id)),
+      fetchOrderPaymentVouchers('PURCHASE_ORDER', Number(order.value.id)),
       ...linkedReceipts.value
         .filter((receipt) => /^\d+$/.test(receipt.id))
         .map((receipt) => fetchOrderAttachments('INBOUND_ORDER', Number(receipt.id))),
@@ -641,7 +643,7 @@ async function loadAttachments() {
       .flat()
       .filter((item) => item.category === 'INBOUND_RECEIPT')
       .map((item) => ({ ...toAttachment(item), type: 'RECEIPT_SIGN' }))
-    attachments.value = [...rows.map(toAttachment), ...inboundReceipts]
+    attachments.value = [...rows, ...vouchers].map(toAttachment).concat(inboundReceipts)
   } catch (e) {
     attachmentError.value = e instanceof Error ? e.message : '附件加载失败'
   } finally {

@@ -297,6 +297,7 @@ public class XlsxStatementRenderer implements StatementRenderer {
         map.put("partner.name", p.name());
         map.put("partner.contact", p.contact());
         map.put("partner.phone", p.phone());
+        map.put("partner.landline", p.landline());
         map.put("header.statementNo", h.statementNo());
         map.put("header.direction", h.direction());
         map.put("header.period", h.period());

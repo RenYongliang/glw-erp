@@ -1,6 +1,11 @@
 import { apiRequest } from './api'
 
-export type AttachmentBizType = 'SALES_ORDER' | 'PURCHASE_ORDER' | 'INBOUND_ORDER' | 'OUTBOUND_ORDER'
+export type AttachmentBizType =
+  | 'SALES_ORDER'
+  | 'PURCHASE_ORDER'
+  | 'INBOUND_ORDER'
+  | 'OUTBOUND_ORDER'
+  | 'FIN_PAYMENT'
 
 export interface AttachmentVO {
   id: number
@@ -19,6 +24,13 @@ export interface AttachmentVO {
 export function fetchOrderAttachments(bizType: AttachmentBizType, bizId: number) {
   return apiRequest<AttachmentVO[]>(
     `/attachment?bizType=${encodeURIComponent(bizType)}&bizId=${bizId}`,
+  )
+}
+
+/** 订单附件页汇总：与该订单关联的收付款凭证。 */
+export function fetchOrderPaymentVouchers(bizType: AttachmentBizType, bizId: number) {
+  return apiRequest<AttachmentVO[]>(
+    `/attachment/payment-vouchers?bizType=${encodeURIComponent(bizType)}&bizId=${bizId}`,
   )
 }
 
