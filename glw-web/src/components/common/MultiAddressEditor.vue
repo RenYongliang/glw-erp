@@ -18,12 +18,17 @@ const rows = computed<AddressEntry[]>(() =>
   props.modelValue.length ? props.modelValue : [{ address: '', default: true }],
 )
 const placeholderRow = computed(() => props.modelValue.length === 0)
+/** 必须把已有地址填完，才允许继续添加下一条。 */
+const canAdd = computed(
+  () => props.modelValue.length > 0 && props.modelValue.every((item) => item.address.trim()),
+)
 
 function emitList(list: AddressEntry[]) {
   emit('update:modelValue', list)
 }
 function add() {
-  emitList([...props.modelValue, { address: '', default: props.modelValue.length === 0 }])
+  if (!canAdd.value) return
+  emitList([...props.modelValue, { address: '', default: false }])
 }
 function updateAddress(index: number, address: string) {
   if (placeholderRow.value) {
@@ -69,7 +74,13 @@ function remove(index: number) {
         >
       </template>
     </div>
-    <el-button link type="primary" :disabled="disabled" class="multi-address-add" @click="add"
+    <el-button
+      link
+      type="primary"
+      :disabled="disabled || !canAdd"
+      class="multi-address-add"
+      :title="canAdd ? '' : '请先填写完当前地址'"
+      @click="add"
       >+ {{ addText }}</el-button
     >
   </div>
