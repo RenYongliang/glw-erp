@@ -266,7 +266,7 @@ async function exportRows() {
         <el-form-item label="客户座机"><el-input v-model="customerDraft.landline" maxlength="32" placeholder="如：0755-23283548" /></el-form-item>
         <el-form-item label="结算方式"><el-select v-model="customerDraft.settleType" filterable allow-create default-first-option clearable><el-option v-for="option in settlements" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
         <el-form-item label="联系人" class="crm-full"><MultiContactEditor v-model="customerDraft.contacts" :disabled="readonly || saving" name-placeholder="联系人姓名" phone-placeholder="联系人手机" :phone-maxlength="11" add-text="添加联系人" /></el-form-item>
-        <el-form-item label="客户办公地址" class="crm-full"><el-input v-model="customerDraft.address" type="textarea" :rows="2" maxlength="255" /></el-form-item>
+        <el-form-item label="客户办公地址" class="crm-full"><el-input v-model="customerDraft.address" maxlength="255" /></el-form-item>
         <el-form-item label="客户收货地址" class="crm-full"><MultiAddressEditor v-model="customerDraft.deliveryAddresses" :disabled="readonly || saving" placeholder="请输入收货地址" add-text="添加收货地址" /></el-form-item>
       </template>
       <template v-else>
