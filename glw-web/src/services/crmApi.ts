@@ -7,6 +7,7 @@ export interface CustomerRecord {
   name: string
   shortName: string | null
   address: string | null
+  deliveryAddresses: string | null
   contact: string | null
   contactPhone: string | null
   landline: string | null

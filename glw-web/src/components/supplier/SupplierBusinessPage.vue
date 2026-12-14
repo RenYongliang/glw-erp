@@ -19,6 +19,8 @@ import {
 } from '../../services/supplierApi'
 import { fetchBrandOptions, type BrandOption } from '../../services/brandApi'
 import { fetchAllProducts, type ProductRow } from '../../services/productApi'
+import { parseAddresses, serializeAddresses, type AddressEntry } from '../../domain/addresses'
+import MultiAddressEditor from '../common/MultiAddressEditor.vue'
 import '../../assets/purchase.css'
 
 const props = defineProps<{ kind: 'suppliers' | 'brands' | 'products' }>()
@@ -74,6 +76,7 @@ const filtered = computed(() => {
           row.contact,
           row.contactPhone,
           row.address,
+          row.shippingAddresses,
           row.taxNo,
           row.bankName,
           row.bankAccount,
@@ -161,6 +164,7 @@ const supplierDraft = ref({
   category: '',
   enabled: true,
   address: '',
+  shippingAddresses: [] as AddressEntry[],
   contact: '',
   contactPhone: '',
   taxNo: '',
@@ -219,6 +223,7 @@ function openSupplier(row?: SupplierRecord) {
     category: row?.category || '',
     enabled: row?.enabled ?? true,
     address: row?.address || '',
+    shippingAddresses: parseAddresses(row?.shippingAddresses),
     contact: row?.contact || '',
     contactPhone: row?.contactPhone || '',
     taxNo: row?.taxNo || '',
@@ -278,7 +283,12 @@ async function submit() {
   try {
     if (isSupplier.value)
       await saveSupplier(
-        { ...supplierDraft.value, name: supplierDraft.value.name.trim(), version: version.value },
+        {
+          ...supplierDraft.value,
+          name: supplierDraft.value.name.trim(),
+          shippingAddresses: serializeAddresses(supplierDraft.value.shippingAddresses),
+          version: version.value,
+        },
         editingId.value,
       )
     else if (isBrand.value)
@@ -591,8 +601,17 @@ function productLabel(product: ProductRow) {
         <el-form-item label="手机/电话">
           <el-input v-model="supplierDraft.contactPhone" maxlength="32" />
         </el-form-item>
-        <el-form-item label="供应商地址" class="supplier-full">
+        <el-form-item label="供应商办公地址" class="supplier-full">
           <el-input v-model="supplierDraft.address" maxlength="255" />
+        </el-form-item>
+        <el-form-item label="供应商发货地址" class="supplier-full">
+          <MultiAddressEditor
+            v-model="supplierDraft.shippingAddresses"
+            :disabled="saving"
+            placeholder="请输入发货地址"
+            add-text="添加发货地址"
+            empty-text="暂无发货地址，点击下方按钮添加"
+          />
         </el-form-item>
         <el-form-item label="付款方式">
           <el-select

@@ -34,8 +34,9 @@ public class CustomerController {
                 .page(pageDTO.toPage());
         return ApiResponse.ok(page.convert(customer -> new CustomerOptionVO(customer.getId(),
                 customer.getName(), customer.getShortName(), customer.getAddress(),
-                customer.getContact(), customer.getContactPhone(), customer.getLandline(),
-                customer.getSettleType(), customer.getVersion(), customer.getCategory())));
+                customer.getDeliveryAddresses(), customer.getContact(), customer.getContactPhone(),
+                customer.getLandline(), customer.getSettleType(), customer.getVersion(),
+                customer.getCategory())));
     }
 
     @PostMapping

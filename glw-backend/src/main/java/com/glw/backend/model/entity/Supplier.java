@@ -40,9 +40,13 @@ public class Supplier {
     @TableField("enabled")
     private Boolean enabled;
 
-    /** 供应商地址。 */
+    /** 供应商办公地址。 */
     @TableField("address")
     private String address;
+
+    /** 供应商发货地址列表（JSON 数组，元素含 address/default）。 */
+    @TableField("shipping_addresses")
+    private String shippingAddresses;
 
     /** 联系人。 */
     @TableField("contact")

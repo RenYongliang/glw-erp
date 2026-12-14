@@ -31,9 +31,13 @@ public class Customer {
     @TableField("category")
     private String category;
 
-    /** 客户地址。 */
+    /** 客户办公地址。 */
     @TableField("address")
     private String address;
+
+    /** 客户收货地址列表（JSON 数组，元素含 address/default）。 */
+    @TableField("delivery_addresses")
+    private String deliveryAddresses;
 
     /** 联系人。 */
     @TableField("contact")

@@ -16,6 +16,7 @@ export interface SupplierRecord {
   category: string | null
   enabled: boolean
   address: string | null
+  shippingAddresses: string | null
   contact: string | null
   contactPhone: string | null
   taxNo: string | null

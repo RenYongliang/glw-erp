@@ -13,6 +13,7 @@ public class SupplierSaveDTO {
     @Size(max = 32) private String category;
     private Boolean enabled = Boolean.TRUE;
     @Size(max = 255) private String address;
+    @Size(max = 2000) private String shippingAddresses;
     @Size(max = 32) private String contact;
     @Size(max = 32) private String contactPhone;
     @Size(max = 32) private String taxNo;

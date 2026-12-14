@@ -114,6 +114,7 @@ public class SupplierManagementService {
                     .set(Supplier::getCategory, input.getCategory())
                     .set(Supplier::getEnabled, supplier.getEnabled())
                     .set(Supplier::getAddress, input.getAddress())
+                    .set(Supplier::getShippingAddresses, input.getShippingAddresses())
                     .set(Supplier::getContact, input.getContact())
                     .set(Supplier::getContactPhone, input.getContactPhone())
                     .set(Supplier::getTaxNo, input.getTaxNo())
@@ -344,7 +345,8 @@ public class SupplierManagementService {
     private static SupplierVO toVO(Supplier supplier, List<String> brands) {
         return new SupplierVO(supplier.getId(), supplier.getCode(), supplier.getName(),
                 supplier.getShortName(), supplier.getCategory(), supplier.getEnabled(),
-                supplier.getAddress(), supplier.getContact(), supplier.getContactPhone(),
+                supplier.getAddress(), supplier.getShippingAddresses(),
+                supplier.getContact(), supplier.getContactPhone(),
                 supplier.getTaxNo(), supplier.getBankName(), supplier.getBankAccount(),
                 supplier.getAccountName(), supplier.getPaymentTerms(), supplier.getRemark(),
                 supplier.getVersion(), brands);
