@@ -130,7 +130,11 @@ export interface ReceiptLine {
 export interface PurchaseReceipt {
   /** 创建入库单的幂等键；失败重试沿用同一个值。 */
   requestKey?: string
+  /** 入库类型；缺省为采购入库。 */
+  inboundType?: 'PURCHASE' | 'SAMPLE'
   orderIds?: string[]
+  /** 样品入库的供应商；采购入库由采购订单带出。 */
+  supplierId?: string
   supplierName?: string
   id: string
   code: string
@@ -462,19 +466,20 @@ export function validateOrder(order: PurchaseOrder) {
   return ''
 }
 export function validateReceipt(receipt: PurchaseReceipt, state: PurchaseState) {
+  const sample = receipt.inboundType === 'SAMPLE'
   const ids = receiptOrderIds(receipt)
   const orders = receiptOrders(receipt, state.orders)
-  if (!ids.length || new Set(ids).size !== ids.length || orders.length !== ids.length || orders.some(o => o.orderStatus !== '执行中'))
+  if (!sample && (!ids.length || new Set(ids).size !== ids.length || orders.length !== ids.length || orders.some(o => o.orderStatus !== '执行中')))
     return '请选择可入库的采购订单'
-  if (new Set(orders.map(o => o.supplierId)).size !== 1) return '同一入库单只能关联同一供应商的采购订单'
-  if (orders.some(o => receipt.warehouse !== o.warehouse)) return '入库仓库必须与采购订单一致'
-  if (orders.some(o => !receipt.lines.some(l => o.lines.some(p => p.id === l.lineId)))) return '每个关联采购单都必须有本次入库明细'
+  if (!sample && new Set(orders.map(o => o.supplierId)).size !== 1) return '同一入库单只能关联同一供应商的采购订单'
+  if (!sample && orders.some(o => receipt.warehouse !== o.warehouse)) return '入库仓库必须与采购订单一致'
+  if (!sample && orders.some(o => !receipt.lines.some(l => o.lines.some(p => p.id === l.lineId)))) return '每个关联采购单都必须有本次入库明细'
   if (!receipt.lines.length) return '本次入库数量须大于 0'
   if (new Set(receipt.lines.map((l) => l.lineId)).size !== receipt.lines.length)
     return '产品明细不可重复'
   for (const l of receipt.lines) {
-    const order = orders.find(o => o.lines.some(p => p.id === l.lineId))
-    if (!order) return '入库明细不属于所选采购订单'
+    const order = sample ? undefined : orders.find(o => o.lines.some(p => p.id === l.lineId))
+    if (!order && !sample) return '入库明细不属于所选采购订单'
     const batches = l.batches ?? []
     // 清空输入按 0 处理；本次不入库的产品允许为 0。
     batches.forEach((batch) => {
@@ -489,7 +494,7 @@ export function validateReceipt(receipt: PurchaseReceipt, state: PurchaseState) 
       return '入库数量须为 0 至 100000000 的整数'
     l.arrived = batches.reduce((sum, batch) => sum + Math.max(0, batch.quantity), 0)
     if (
-      !order.lines.some((p) => p.id === l.lineId) ||
+      (!sample && !order?.lines.some((p) => p.id === l.lineId)) ||
       !Number.isSafeInteger(l.arrived) ||
       !Number.isSafeInteger(l.rejected) ||
       l.arrived < 0 ||
@@ -497,18 +502,21 @@ export function validateReceipt(receipt: PurchaseReceipt, state: PurchaseState) 
       l.rejected > l.arrived
     )
       return '不合格数量不能超过本次到货数量，数量须为非负整数'
-    if (l.arrived > remainingQuantity(state, order.id, l.lineId, receipt.id))
+    if (!sample && order && l.arrived > remainingQuantity(state, order.id, l.lineId, receipt.id))
       return '本次到货数量不能超过待入库数量'
     const activeBatches = batches.filter((batch) => batch.quantity > 0)
     const batchKeys = new Set<string>()
     for (const batch of activeBatches) {
-      if (!batch.dateCode.trim() || batch.dateCode.trim().length > 32)
-        return '请填写 32 字以内的原厂日期码'
-      if (!batch.lotCode.trim() || batch.lotCode.trim().length > 64)
-        return '请填写 64 字以内的原厂批次号'
+      const dateCode = batch.dateCode.trim()
+      const lotCode = batch.lotCode.trim()
+      // 样品入库的日期码、批次号选填；采购入库必填。
+      if ((!sample && !dateCode) || dateCode.length > 32)
+        return sample ? '原厂日期码不能超过 32 字' : '请填写 32 字以内的原厂日期码'
+      if ((!sample && !lotCode) || lotCode.length > 64)
+        return sample ? '原厂批次号不能超过 64 字' : '请填写 64 字以内的原厂批次号'
       if (!Number.isSafeInteger(batch.quantity) || batch.quantity <= 0)
         return '批次入库数量必须是正整数'
-      const key = `${batch.dateCode.trim()}|${batch.lotCode.trim()}`
+      const key = `${dateCode.toLowerCase()}|${lotCode.toLowerCase()}`
       if (batchKeys.has(key)) return '同一产品下批次明细不可重复'
       batchKeys.add(key)
     }

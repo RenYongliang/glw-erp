@@ -10,9 +10,13 @@ import com.glw.backend.converter.InboundOrderConverter;
 import com.glw.backend.mapper.InboundOrderItemAllocMapper;
 import com.glw.backend.mapper.InboundOrderMapper;
 import com.glw.backend.mapper.ProductMapper;
+import com.glw.backend.mapper.SupplierBrandMapper;
+import com.glw.backend.mapper.SupplierMapper;
+import com.glw.backend.mapper.SupplierProductMapper;
 import com.glw.backend.model.dto.InboundOrderAllocationCreateDTO;
 import com.glw.backend.model.dto.InboundOrderCreateDTO;
 import com.glw.backend.model.dto.InboundOrderPageDTO;
+import com.glw.backend.model.dto.InboundOrderSampleItemCreateDTO;
 import com.glw.backend.model.entity.FinOpenItem;
 import com.glw.backend.model.entity.InboundOrder;
 import com.glw.backend.model.entity.InboundOrderItem;
@@ -21,12 +25,16 @@ import com.glw.backend.model.entity.Inventory;
 import com.glw.backend.model.entity.Product;
 import com.glw.backend.model.entity.PurchaseOrder;
 import com.glw.backend.model.entity.PurchaseOrderItem;
+import com.glw.backend.model.entity.Supplier;
+import com.glw.backend.model.entity.SupplierBrand;
+import com.glw.backend.model.entity.SupplierProduct;
 import com.glw.backend.model.enums.InboundStatus;
 import com.glw.backend.model.enums.InboundType;
 import com.glw.backend.model.enums.PurchaseOrderStatus;
 import com.glw.backend.model.enums.PurchaseReceiptStatus;
 import com.glw.backend.model.enums.TaxIncluded;
 import com.glw.backend.model.vo.InboundOrderItemAllocVO;
+import com.glw.backend.model.vo.InboundOrderItemBatchVO;
 import com.glw.backend.model.vo.InboundOrderVO;
 import com.glw.backend.model.vo.InboundPurchaseOrderVO;
 import com.glw.backend.service.DocumentNumberService;
@@ -40,6 +48,7 @@ import com.glw.backend.service.PurchaseOrderService;
 
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -79,6 +88,9 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
     private final InventoryService inventoryService;
     private final InboundOrderConverter inboundOrderConverter;
     private final ProductMapper productMapper;
+    private final SupplierMapper supplierMapper;
+    private final SupplierBrandMapper supplierBrandMapper;
+    private final SupplierProductMapper supplierProductMapper;
     private final DocumentNumberService documentNumberService;
     private final com.glw.backend.service.FinanceOpenItemService financeService;
     private final FinanceStatementService statementService;
@@ -143,6 +155,16 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
             InboundOrder existing = getOne(
                     Wrappers.<InboundOrder>lambdaQuery().eq(InboundOrder::getRequestKey, requestKey));
             if (existing != null) return detail(existing.getId(), null);
+        }
+        InboundType inboundType = createDTO.getInboundType() == null
+                ? InboundType.PURCHASE
+                : createDTO.getInboundType();
+        if (inboundType == InboundType.SAMPLE) {
+            return createSampleInbound(createDTO, requestKey);
+        }
+        if (CollectionUtils.isEmpty(createDTO.getPurchaseOrderIds())
+                || CollectionUtils.isEmpty(createDTO.getAllocations())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "采购入库需选择采购订单并填写本次入库明细");
         }
         List<Long> purchaseIds = createDTO.getPurchaseOrderIds().stream().distinct().sorted().toList();
         if (purchaseIds.size() != createDTO.getPurchaseOrderIds().size())
@@ -267,6 +289,176 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
         return result;
     }
 
+    /**
+     * 样品入库：不关联采购单，产品、批次和数量全部由用户填写，库存成本记为 0。
+     */
+    private InboundOrderVO createSampleInbound(InboundOrderCreateDTO createDTO, String requestKey) {
+        List<InboundOrderSampleItemCreateDTO> inputs = createDTO.getItems() == null
+                ? List.of()
+                : createDTO.getItems();
+        if (inputs.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请添加至少一个样品入库产品");
+        }
+        if (inputs.size() > 1000) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "样品入库明细不能超过 1000 行");
+        }
+        if (createDTO.getSupplierId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择样品供应商");
+        }
+        Supplier supplier = supplierMapper.selectById(createDTO.getSupplierId());
+        if (supplier == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "供应商不存在");
+        }
+
+        Map<Long, List<InboundOrderSampleItemCreateDTO>> byProduct = new LinkedHashMap<>();
+        Map<Long, Integer> quantityByProduct = new HashMap<>();
+        Set<String> batchKeys = new HashSet<>();
+        for (InboundOrderSampleItemCreateDTO input : inputs) {
+            if (input == null || input.getProductId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择样品入库产品");
+            }
+            int quantity = input.getQuantity() == null ? 0 : input.getQuantity();
+            if (quantity < 1 || quantity > 100_000_000) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "样品入库数量须为 1 至 100000000 的整数");
+            }
+            String dateCode = trimToEmpty(input.getDateCode());
+            String lotCode = trimToEmpty(input.getLotCode());
+            if (dateCode.length() > 32 || lotCode.length() > 64) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "样品批次编码超出长度限制");
+            }
+            String batchKey = input.getProductId() + "|"
+                    + dateCode.toLowerCase(Locale.ROOT) + '|' + lotCode.toLowerCase(Locale.ROOT);
+            if (!batchKeys.add(batchKey)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "同一产品的样品批次编码不可重复");
+            }
+            byProduct.computeIfAbsent(input.getProductId(), ignored -> new ArrayList<>()).add(input);
+            long total = (long) quantityByProduct.getOrDefault(input.getProductId(), 0) + quantity;
+            if (total > Integer.MAX_VALUE) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "样品入库数量超出允许范围");
+            }
+            quantityByProduct.put(input.getProductId(), (int) total);
+        }
+
+        List<Long> productIds = byProduct.keySet().stream().sorted().toList();
+        List<Product> productRows = productMapper.selectList(Wrappers.<Product>lambdaQuery()
+                .in(Product::getId, productIds)
+                .orderByAsc(Product::getId)
+                .last("FOR UPDATE"));
+        if (productRows.size() != productIds.size()) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "样品产品不存在");
+        }
+        Map<Long, Product> productMap = productRows.stream()
+                .collect(Collectors.toMap(Product::getId, product -> product));
+        // 收到样品即代表该供应商能供应这些型号，供货关系由系统自动建立，无需用户再手工维护。
+        ensureSupplyLinks(supplier, productRows);
+        LocalDateTime inboundTime = parseInboundTime(createDTO.getInboundTime());
+
+        InboundOrder inboundOrder = new InboundOrder();
+        inboundOrder.setSupplierId(supplier.getId());
+        inboundOrder.setSupplierName(supplier.getName());
+        inboundOrder.setInboundType(InboundType.SAMPLE);
+        inboundOrder.setWarehouseCode(com.glw.backend.common.WarehouseDefaults.CODE);
+        inboundOrder.setWarehouseName(com.glw.backend.common.WarehouseDefaults.NAME);
+        inboundOrder.setRequestKey(requestKey);
+        inboundOrder.setStatus(InboundStatus.COMPLETED);
+        inboundOrder.setInboundTime(inboundTime);
+        inboundOrder.setVersion(0);
+        inboundOrder.setInboundOrderNo(documentNumberService.next(DocumentNumberService.Kind.INBOUND, inboundTime));
+        save(inboundOrder);
+
+        for (Map.Entry<Long, List<InboundOrderSampleItemCreateDTO>> entry : byProduct.entrySet()) {
+            Product product = productMap.get(entry.getKey());
+            InboundOrderItem item = new InboundOrderItem();
+            item.setInboundOrderId(inboundOrder.getId());
+            item.setProductId(entry.getKey());
+            item.setBrand(trimToEmpty(product.getBrand()));
+            item.setPartNo(trimToEmpty(product.getPartNo()));
+            item.setPackageType(trimToEmpty(product.getPackageType()));
+            item.setInboundQuantity(quantityByProduct.get(entry.getKey()));
+            inboundOrderItemService.save(item);
+
+            for (InboundOrderSampleItemCreateDTO input : entry.getValue()) {
+                Inventory inventory = new Inventory();
+                inventory.setProductId(entry.getKey());
+                inventory.setWarehouseCode(com.glw.backend.common.WarehouseDefaults.CODE);
+                inventory.setWarehouseName(com.glw.backend.common.WarehouseDefaults.NAME);
+                inventory.setDateCode(trimToEmpty(input.getDateCode()));
+                inventory.setLotCode(trimToEmpty(input.getLotCode()));
+                inventory.setBatchNo(nextBatchNo(entry.getKey(), inboundTime));
+                inventory.setInboundOrderItemId(item.getId());
+                // 样品不产生采购成本。
+                inventory.setUnitCost(BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP));
+                inventory.setInitialQuantity(input.getQuantity());
+                inventory.setQuantity(input.getQuantity());
+                inventory.setReservedQuantity(0);
+                inventory.setVersion(0);
+                inventoryService.save(inventory);
+            }
+        }
+
+        InboundOrderVO result = inboundOrderConverter.toVO(inboundOrder);
+        fillItems(List.of(result));
+        return result;
+    }
+
+    /**
+     * 样品入库自动补齐供应商品牌与供应商产品：后续采购下单可直接选到这些型号，
+     * 供应商页面也能看到供货关系，不需要用户再到供应商产品里手工添加。
+     */
+    private void ensureSupplyLinks(Supplier supplier, List<Product> products) {
+        List<Long> brandIds = products.stream()
+                .map(Product::getBrandId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+        if (!brandIds.isEmpty()) {
+            Set<Long> linkedBrands = supplierBrandMapper.selectList(
+                            Wrappers.<SupplierBrand>lambdaQuery()
+                                    .eq(SupplierBrand::getSupplierId, supplier.getId())
+                                    .in(SupplierBrand::getBrandId, brandIds))
+                    .stream()
+                    .map(SupplierBrand::getBrandId)
+                    .collect(Collectors.toSet());
+            for (Long brandId : brandIds) {
+                if (linkedBrands.contains(brandId)) continue;
+                SupplierBrand link = new SupplierBrand();
+                link.setSupplierId(supplier.getId());
+                link.setBrandId(brandId);
+                link.setVersion(0);
+                insertIgnoreDuplicate(() -> supplierBrandMapper.insert(link));
+            }
+        }
+
+        List<Long> productIds = products.stream().map(Product::getId).sorted().toList();
+        Set<Long> linkedProducts = supplierProductMapper.selectList(
+                        Wrappers.<SupplierProduct>lambdaQuery()
+                                .eq(SupplierProduct::getSupplierId, supplier.getId())
+                                .in(SupplierProduct::getProductId, productIds))
+                .stream()
+                .map(SupplierProduct::getProductId)
+                .collect(Collectors.toSet());
+        for (Long productId : productIds) {
+            if (linkedProducts.contains(productId)) continue;
+            SupplierProduct link = new SupplierProduct();
+            link.setSupplierId(supplier.getId());
+            link.setProductId(productId);
+            // 产品还没有任何供货关系时，这条自动作为主供。
+            link.setIsPrimary(supplierProductMapper.selectCount(
+                    Wrappers.<SupplierProduct>lambdaQuery()
+                            .eq(SupplierProduct::getProductId, productId)) == 0);
+            link.setVersion(0);
+            insertIgnoreDuplicate(() -> supplierProductMapper.insert(link));
+        }
+    }
+
+    private void insertIgnoreDuplicate(Runnable insert) {
+        try {
+            insert.run();
+        } catch (DuplicateKeyException ignored) {
+            // 并发入库时另一笔请求已经建立同一供货关系。
+        }
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -476,6 +668,10 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
         return allocation.getAllocatedQuantity();
     }
 
+    private String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
     private record InventoryBatchKey(Long productId, String dateCode, String lotCode, String unitCost) {}
 
     private BigDecimal taxInclusiveCost(BigDecimal price, TaxIncluded taxIncluded, Integer taxRate) {
@@ -564,6 +760,13 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
                         .list()
                         .stream()
                         .collect(Collectors.groupingBy(InboundOrderItemAlloc::getInboundOrderItemId));
+        Map<Long, List<Inventory>> inventories = itemIds.isEmpty() ? Map.of()
+                : inventoryService.lambdaQuery()
+                        .in(Inventory::getInboundOrderItemId, itemIds)
+                        .orderByAsc(Inventory::getId)
+                        .list()
+                        .stream()
+                        .collect(Collectors.groupingBy(Inventory::getInboundOrderItemId));
         records.forEach(order -> {
             Map<Long, InboundPurchaseOrderVO> purchaseOrders = new TreeMap<>();
             items.getOrDefault(order.getId(), List.of()).stream()
@@ -582,6 +785,20 @@ public class InboundOrderServiceImpl extends ServiceImpl<InboundOrderMapper, Inb
                             itemVO.setAllocations(
                                     allocations.getOrDefault(item.getId(), List.of()).stream()
                                             .map(inboundOrderConverter::toAllocVO)
+                                            .toList());
+                            itemVO.setBatches(
+                                    inventories.getOrDefault(item.getId(), List.of()).stream()
+                                            .map(inventory -> {
+                                                var batchVO = new InboundOrderItemBatchVO();
+                                                batchVO.setId(inventory.getId());
+                                                batchVO.setDateCode(inventory.getDateCode());
+                                                batchVO.setLotCode(inventory.getLotCode());
+                                                batchVO.setQuantity(inventory.getInitialQuantity() == null
+                                                        ? inventory.getQuantity()
+                                                        : inventory.getInitialQuantity());
+                                                batchVO.setUnitCost(inventory.getUnitCost());
+                                                return batchVO;
+                                            })
                                             .toList());
                             return itemVO;
                         })

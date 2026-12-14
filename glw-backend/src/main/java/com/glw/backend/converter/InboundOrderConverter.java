@@ -17,6 +17,7 @@ public interface InboundOrderConverter {
     InboundOrderVO toVO(InboundOrder inboundOrder);
 
     @Mapping(target = "allocations", ignore = true)
+    @Mapping(target = "batches", ignore = true)
     InboundOrderItemVO toItemVO(InboundOrderItem inboundOrderItem);
 
     @Mapping(target = "inboundQuantity", source = "allocatedQuantity")

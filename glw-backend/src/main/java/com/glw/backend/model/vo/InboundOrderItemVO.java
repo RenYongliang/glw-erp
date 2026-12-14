@@ -15,4 +15,5 @@ public class InboundOrderItemVO {
     private String packageType;
     private Integer inboundQuantity;
     private List<InboundOrderItemAllocVO> allocations = new ArrayList<>();
+    private List<InboundOrderItemBatchVO> batches = new ArrayList<>();
 }

@@ -11,7 +11,9 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum InboundType {
-    PURCHASE("PURCHASE", "采购入库");
+    PURCHASE("PURCHASE", "采购入库"),
+    /** 样品入库：不关联采购单，产品与数量由用户手填，库存成本为 0。 */
+    SAMPLE("SAMPLE", "样品入库");
 
     @EnumValue @JsonValue private final String code;
 

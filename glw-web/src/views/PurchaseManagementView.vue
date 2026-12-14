@@ -89,7 +89,13 @@ const receiptDraftFilters = ref(emptyPurchaseReceiptFilters())
 const activeFilterCount = computed(() =>
   isOrder ? purchaseFilterCount(orderFilters.value) : purchaseReceiptFilterCount(receiptFilters.value),
 )
-const filterSuppliers = computed(() => [...new Set(store.state.orders.map(purchaseSupplierName).filter(Boolean))])
+const filterSuppliers = computed(() => [
+  ...new Set([
+    ...store.state.orders.map(purchaseSupplierName),
+    // 样品入库可能来自尚未建立采购订单的供应商。
+    ...store.state.receipts.map((receipt) => receipt.supplierName || ''),
+  ].filter(Boolean)),
+])
 const productOptions = ref<ProductFilterOption[]>([])
 let productOptionsLoaded = false
 async function loadProductOptions() {
@@ -262,7 +268,7 @@ function productCells(order: PurchaseOrder, key: string, receipt?: PurchaseRecei
 }
 function receiptCells(receipt: PurchaseReceipt, key: string): string[] {
   return receiptProducts(receipt, receiptOrders(receipt, store.state.orders)).map(product => {
-    const values: Record<string, string> = { brands: product.brand, productNames: product.model, models: product.packaging, quantities: String(product.ordered), received: String(product.quantity) }
+    const values: Record<string, string> = { brands: product.brand, productNames: product.model, models: product.packaging, quantities: product.ordered ? String(product.ordered) : '—', received: String(product.quantity) }
     return values[key] || '—'
   })
 }
@@ -321,12 +327,18 @@ const records = computed<TableRow[]>(() =>
           id: r.id,
           receipt: r,
           order: o,
-          group: purchaseSupplierName(o) || '未填写',
+          group:
+            r.supplierName?.trim() ||
+            purchaseSupplierName(o) ||
+            (r.inboundType === 'SAMPLE' ? '样品入库' : '未填写'),
           values: {
             ...Object.fromEntries(productKeys.map(key => [key, receiptCells(r, key).join('、')])),
             name: o?.name || '—',
             orderCode: linkedOrders.map(order => order.code).join('、') || '—',
-            supplier: purchaseSupplierName(o) || '—',
+            supplier:
+              r.supplierName?.trim() ||
+              purchaseSupplierName(o) ||
+              (r.inboundType === 'SAMPLE' ? '样品入库' : '—'),
             supplierCode: o?.code || '—',
             contact: purchaseContact(o) || '—',
             phone: purchasePhone(o) || '—',
@@ -478,12 +490,15 @@ async function reverseReceipt(receipt: PurchaseReceipt) {
   const prepaymentNotice = prepaid > 0
     ? `该订单还有未核销预付款 ¥${money(prepaid)}，撤销入库后会保留在订单上，可后续冲抵应付或到财务退款；如为误登记，请先在财务收付款中作废。`
     : ''
+  const notice = receipt.inboundType === 'SAMPLE'
+    ? `确认撤销样品入库单 ${receipt.code}？撤销后零成本样品库存将会扣回。`
+    : `确认撤销入库单 ${receipt.code}？撤销后库存将会扣回，相关应付将一并删除，未确认的对账单会同步作废。${prepaymentNotice}`
   try {
-    await ElMessageBox.confirm(
-      `确认撤销入库单 ${receipt.code}？撤销后库存将会扣回，相关应付将一并删除，未确认的对账单会同步作废。${prepaymentNotice}`,
-      '撤销入库',
-      { confirmButtonText: '撤销', cancelButtonText: '返回', type: 'warning' },
-    )
+    await ElMessageBox.confirm(notice, '撤销入库', {
+      confirmButtonText: '撤销',
+      cancelButtonText: '返回',
+      type: 'warning',
+    })
   } catch {
     return
   }
@@ -986,7 +1001,7 @@ function confirmImport() {
                 <td
                   v-for="c in shownColumns"
                   :key="c.key"
-                  :title="c.key === 'supplier' ? purchaseSupplierName(row.order) : String(display(row, c.key) || '')"
+                  :title="c.key === 'supplier' ? String(display(row, 'supplier') || '') : String(display(row, c.key) || '')"
                   :class="{
                     'purchase-supplier-compact': c.key === 'supplier',
                     'purchase-code-compact': ['code', 'orderCode'].includes(c.key),
@@ -998,9 +1013,12 @@ function confirmImport() {
                     ),
                   }"
                 >
-                  <span v-if="c.key === 'supplier'">{{ row.order?.supplierShortName || purchaseSupplierName(row.order) || '—' }}</span>
+                  <span v-if="c.key === 'supplier'">{{ row.order?.supplierShortName || display(row, 'supplier') || '—' }}</span>
                   <div v-else-if="row.receipt && c.key === 'orderCode'" class="inbound-purchase-links">
-                    <button v-for="order in receiptOrders(row.receipt, store.state.orders)" :key="order.id" class="purchase-record-link" @click.stop="openAllocation(row, order)" @dblclick.stop>{{ order.code }}</button>
+                    <template v-if="receiptOrders(row.receipt, store.state.orders).length">
+                      <button v-for="order in receiptOrders(row.receipt, store.state.orders)" :key="order.id" class="purchase-record-link" @click.stop="openAllocation(row, order)" @dblclick.stop>{{ order.code }}</button>
+                    </template>
+                    <span v-else>—</span>
                   </div>
                   <div v-else-if="row.receipt && productKeys.includes(c.key)" class="purchase-product-cell">
                     <div v-for="(value,index) in receiptCells(row.receipt, c.key)" :key="index" :title="c.key === 'models' ? value : undefined">{{ value }}</div>

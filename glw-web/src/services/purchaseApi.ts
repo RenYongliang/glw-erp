@@ -66,6 +66,14 @@ interface InboundOrderItemAllocResponse {
   currency?: string
 }
 
+interface InboundOrderItemBatchResponse {
+  id: number
+  dateCode?: string | null
+  lotCode?: string | null
+  quantity: number
+  unitCost?: string | number | null
+}
+
 interface InboundOrderItemResponse {
   id: number
   inboundOrderId: number
@@ -75,14 +83,15 @@ interface InboundOrderItemResponse {
   packageType?: string
   inboundQuantity: number
   allocations: InboundOrderItemAllocResponse[]
+  batches?: InboundOrderItemBatchResponse[]
 }
 
 interface InboundOrderResponse {
   id: number
   inboundOrderNo: string
   purchaseOrders: { purchaseOrderId: number; purchaseOrderNo: string }[]
-  supplierId: number
-  supplierName: string
+  supplierId?: number | null
+  supplierName?: string | null
   inboundType: string
   status: string
   inboundTime?: string | null
@@ -92,14 +101,22 @@ interface InboundOrderResponse {
 }
 
 interface InboundOrderCreateRequest {
-  purchaseOrderIds: number[]
+  inboundType?: 'PURCHASE' | 'SAMPLE'
+  supplierId?: number
+  purchaseOrderIds?: number[]
   requestKey?: string
   inboundTime?: string
-  allocations: {
+  allocations?: {
     purchaseOrderItemId: number
     dateCode: string
     lotCode: string
     allocatedQuantity: number
+  }[]
+  items?: {
+    productId: number
+    dateCode: string
+    lotCode: string
+    quantity: number
   }[]
 }
 
@@ -174,6 +191,29 @@ function toPurchaseOrder(order: PurchaseOrderResponse): PurchaseOrder {
 
 function toPurchaseReceipt(receipt: InboundOrderResponse, purchaseOrderId?: string): PurchaseReceipt {
   const lines = receipt.items.flatMap(item => {
+    // 样品入库没有采购分配，直接按入库产品行和库存批次还原明细。
+    if (!item.allocations?.length) {
+      const batches = item.batches?.length
+        ? item.batches.map(batch => ({
+            id: String(batch.id),
+            dateCode: batch.dateCode || '',
+            lotCode: batch.lotCode || '',
+            quantity: batch.quantity,
+          }))
+        : [{ id: `item-${item.id}`, dateCode: '', lotCode: '', quantity: item.inboundQuantity }]
+      return [{
+        productId: String(item.productId),
+        brand: item.brand,
+        model: item.partNo,
+        packaging: item.packageType,
+        unitPrice: 0,
+        lineId: `sample-${item.id}`,
+        arrived: batches.reduce((sum, batch) => sum + batch.quantity, 0),
+        rejected: 0,
+        location: '',
+        batches,
+      }]
+    }
     const byPurchaseItem = new Map<string, ReceiptLine>()
     for (const alloc of item.allocations) {
       if (purchaseOrderId && String(alloc.purchaseOrderId) !== purchaseOrderId) continue
@@ -205,9 +245,11 @@ function toPurchaseReceipt(receipt: InboundOrderResponse, purchaseOrderId?: stri
   return {
     id: String(receipt.id),
     code: receipt.inboundOrderNo,
+    inboundType: receipt.inboundType === 'SAMPLE' ? 'SAMPLE' : 'PURCHASE',
     orderId: String(receipt.purchaseOrders[0]?.purchaseOrderId ?? ''),
     orderIds: receipt.purchaseOrders.map(order => String(order.purchaseOrderId)),
-    supplierName: receipt.supplierName,
+    supplierId: receipt.supplierId == null ? undefined : String(receipt.supplierId),
+    supplierName: receipt.supplierName || '',
     lines,
     quality: '合格',
     qualityNote: '',
@@ -295,24 +337,43 @@ export async function fetchPurchaseInboundHistory(orderId: string) {
 }
 
 export async function createInboundOrder(receipt: PurchaseReceipt) {
-  const allocations = receipt.lines.flatMap(line =>
-    line.batches
-      .filter(batch => batch.quantity > 0)
-      .map(batch => ({
-        purchaseOrderItemId: Number(line.lineId),
-        dateCode: batch.dateCode.trim(),
-        lotCode: batch.lotCode.trim(),
-        allocatedQuantity: batch.quantity,
-      })),
-  )
-  if (!allocations.length) throw Error('请填写至少一个入库批次')
-  const purchaseOrderIds = receiptAllocatedOrderIds(receipt).map(Number)
-  if (!purchaseOrderIds.length) throw Error('请选择至少一个采购订单并填写本次入库数量')
   const request: InboundOrderCreateRequest = {
-    purchaseOrderIds,
+    inboundType: receipt.inboundType === 'SAMPLE' ? 'SAMPLE' : 'PURCHASE',
     requestKey: receipt.requestKey || crypto.randomUUID(),
     inboundTime: receipt.receivedAt ? (receipt.receivedAt.length === 10 ? `${receipt.receivedAt}T00:00:00` : receipt.receivedAt.replace(' ', 'T')) : undefined,
-    allocations,
+  }
+  if (receipt.inboundType === 'SAMPLE') {
+    if (!/^\d+$/.test(receipt.supplierId || '')) throw Error('请选择供应商')
+    request.supplierId = Number(receipt.supplierId)
+    const items = receipt.lines.flatMap(line => {
+      if (!/^\d+$/.test(line.productId || '')) throw Error('样品产品需从产品列表中选择')
+      return line.batches
+        .filter(batch => batch.quantity > 0)
+        .map(batch => ({
+          productId: Number(line.productId),
+          dateCode: batch.dateCode.trim(),
+          lotCode: batch.lotCode.trim(),
+          quantity: batch.quantity,
+        }))
+    })
+    if (!items.length) throw Error('请填写至少一个样品入库批次')
+    request.items = items
+  } else {
+    const allocations = receipt.lines.flatMap(line =>
+      line.batches
+        .filter(batch => batch.quantity > 0)
+        .map(batch => ({
+          purchaseOrderItemId: Number(line.lineId),
+          dateCode: batch.dateCode.trim(),
+          lotCode: batch.lotCode.trim(),
+          allocatedQuantity: batch.quantity,
+        })),
+    )
+    if (!allocations.length) throw Error('请填写至少一个入库批次')
+    const purchaseOrderIds = receiptAllocatedOrderIds(receipt).map(Number)
+    if (!purchaseOrderIds.length) throw Error('请选择至少一个采购订单并填写本次入库数量')
+    request.purchaseOrderIds = purchaseOrderIds
+    request.allocations = allocations
   }
   return apiRequest<InboundOrderResponse>('/inbound-order', {
     method: 'POST',

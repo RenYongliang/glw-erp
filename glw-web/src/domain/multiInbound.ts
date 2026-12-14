@@ -63,6 +63,44 @@ export function inboundAllocationColumns(
   )
 }
 
+/** 样品入库：产品与批次完全由用户手填，不校验采购单分配。 */
+export function buildSampleInboundLines(products: MultiInboundProduct[]): ReceiptLine[] {
+  if (!products.length) throw Error('请选择本次入库产品')
+  const max = 100000000
+  return products.map((product) => {
+    const label = product.model || product.productId
+    if (!product.batches.length) throw Error(`${label} 至少保留一个入库批次`)
+    const keys = new Set<string>()
+    const batches = product.batches.map((batch, index) => {
+      const dateCode = batch.dateCode.trim()
+      const lotCode = batch.lotCode.trim()
+      if (dateCode.length > 32)
+        throw Error(`${label} 第 ${index + 1} 批的 Date Code 不能超过 32 字`)
+      if (lotCode.length > 64)
+        throw Error(`${label} 第 ${index + 1} 批的 Lot Code 不能超过 64 字`)
+      const key = JSON.stringify([dateCode.toLowerCase(), lotCode.toLowerCase()])
+      if (keys.has(key)) throw Error(`${label} 的 Date Code + Lot Code 不可重复`)
+      keys.add(key)
+      const quantity = Number(batch.quantity)
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > max)
+        throw Error(`${label} 第 ${index + 1} 批的入库数量须为 1 至 ${max} 的整数`)
+      return { id: batch.id, dateCode, lotCode, quantity }
+    })
+    return {
+      productId: product.productId,
+      brand: product.brand,
+      model: product.model,
+      packaging: product.packaging,
+      unitPrice: 0,
+      lineId: `sample-${product.productId}`,
+      arrived: batches.reduce((sum, batch) => sum + batch.quantity, 0),
+      rejected: 0,
+      location: '',
+      batches,
+    }
+  })
+}
+
 export function buildMultiInboundLines(
   products: MultiInboundProduct[],
   entries: PendingInboundLine[],

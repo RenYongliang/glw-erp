@@ -129,9 +129,9 @@ DROP TABLE IF EXISTS `inbound_order`;
 CREATE TABLE `inbound_order`  (
   `id` bigint(0) NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `inbound_order_no` varchar(64) NULL DEFAULT NULL COMMENT '入库单编号',
-  `supplier_id` bigint(0) NOT NULL COMMENT '供应商id',
-  `supplier_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '供应商名称',
-  `inbound_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'PURCHASE' COMMENT '入库类型, PURCHASE:采购入库',
+  `supplier_id` bigint(0) NULL DEFAULT NULL COMMENT '供应商id；样品入库为空',
+  `supplier_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '供应商名称；样品入库为空',
+  `inbound_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'PURCHASE' COMMENT '入库类型, PURCHASE:采购入库, SAMPLE:样品入库',
   `warehouse_code` varchar(32) NOT NULL DEFAULT 'SZYT' COMMENT '仓库编码，当前固定 SZYT',
   `warehouse_name` varchar(64) NOT NULL DEFAULT '深圳盐田仓' COMMENT '仓库名称快照',
   `request_key` varchar(64) NULL DEFAULT NULL COMMENT '创建幂等键',

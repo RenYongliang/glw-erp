@@ -40,9 +40,6 @@ const loading = ref(false)
 const loadError = ref('')
 const dirty = ref(false)
 const selectedId = ref('')
-const inboundReceiptTypes: AttachmentTypeDef[] = [
-  { key: 'INBOUND_RECEIPT', label: '收货回签', slots: 'unlimited' },
-]
 const pendingPhotos = ref<{ file: File; preview: PurchaseReceipt['photos'][number] }[]>([])
 const receipt = ref<PurchaseReceipt>(
   props.receipt
@@ -75,6 +72,10 @@ const quantity = computed(() =>
     0,
   ),
 )
+const isSample = computed(() => receipt.value.inboundType === 'SAMPLE')
+const inboundReceiptTypes = computed<AttachmentTypeDef[]>(() => [
+  { key: 'INBOUND_RECEIPT', label: isSample.value ? '收货记录' : '收货回签', slots: 'unlimited' },
+])
 const supplier = computed(
   () => purchaseSupplierName(orders.value[0]) || receipt.value.supplierName || '—',
 )
@@ -385,6 +386,9 @@ async function save() {
             <span>供应商</span
             ><strong :title="supplier">{{ orders[0]?.supplierShortName || supplier }}</strong>
           </div>
+          <div v-if="isSample">
+            <span>入库类型</span><strong>样品入库</strong>
+          </div>
           <div>
             <span>{{ scopeOrder ? '本单入库数量' : '入库总数' }}</span
             ><strong class="inbound-total">{{ quantity.toLocaleString('zh-CN') }}</strong>
@@ -392,14 +396,16 @@ async function save() {
         </div>
         <div class="inbound-order-bar">
           <div class="inbound-order-tags">
-            <span class="inbound-muted">采购单</span
-            ><el-tag
-              v-for="order in orders"
-              :key="order.id"
-              :closable="!view"
-              @close="removeOrder(order.id)"
-              >{{ order.code }}</el-tag
-            >
+            <template v-if="!isSample">
+              <span class="inbound-muted">采购单</span
+              ><el-tag
+                v-for="order in orders"
+                :key="order.id"
+                :closable="!view"
+                @close="removeOrder(order.id)"
+                >{{ order.code }}</el-tag
+              >
+            </template>
           </div>
           <div v-if="!view" class="inbound-order-picker">
             <el-select
@@ -520,7 +526,10 @@ async function save() {
                   aria-label="Lot Code"
                   @input="dirty = true" /></template
             ></el-table-column>
-            <el-table-column label="分配采购单" min-width="177"
+            <el-table-column
+              v-if="!isSample"
+              label="分配采购单"
+              min-width="177"
               ><template #default="{ row }"
                 ><div class="inbound-allocation-order">
                   {{ orderFor(row.line)?.code || '—'
@@ -586,7 +595,13 @@ async function save() {
             />
           </div>
         </div>
-        <p class="purchase-tip">收货回签为必传，支持 PDF、图片等格式。</p>
+        <p class="purchase-tip">
+          {{
+            isSample
+              ? '收货记录为选填，可上传收货照片，支持 PDF、图片等格式。'
+              : '收货回签为必传，支持 PDF、图片等格式。'
+          }}
+        </p>
         <AttachmentTiles
           :attachments="receipt.photos"
           :types="inboundReceiptTypes"

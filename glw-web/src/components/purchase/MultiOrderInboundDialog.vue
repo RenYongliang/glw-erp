@@ -17,9 +17,19 @@ import {
   matchingInboundOrders,
   inboundAllocationColumns,
   buildMultiInboundLines,
+  buildSampleInboundLines,
   type MultiInboundProduct,
   type MultiInboundBatch,
 } from '../../domain/multiInbound'
+import { fetchSalesProducts, saveProduct } from '../../services/productApi'
+import type { SalesProductOption } from '../../services/productApiData'
+import { fetchBrandOptions, saveBrand, type BrandOption } from '../../services/brandApi'
+import {
+  fetchSupplierOptions,
+  saveSupplier,
+  type SupplierInput,
+  type SupplierOption,
+} from '../../services/supplierApi'
 
 const emit = defineEmits<{ close: []; saved: [] }>()
 const store = usePurchaseStore(),
@@ -27,10 +37,38 @@ const store = usePurchaseStore(),
 const full = ref(false),
   saving = ref(false),
   dirty = ref(false)
-type InboundType = 'PURCHASE'
-const inboundTypes = [{ value: 'PURCHASE', label: '采购入库' }] as const
+type InboundType = 'PURCHASE' | 'SAMPLE'
+const inboundTypes = [
+  { value: 'PURCHASE', label: '采购入库' },
+  { value: 'SAMPLE', label: '样品入库' },
+] as const
 const inboundType = ref<InboundType>('PURCHASE')
 const isPurchaseInbound = computed(() => inboundType.value === 'PURCHASE')
+const isSampleInbound = computed(() => inboundType.value === 'SAMPLE')
+const sampleProducts = ref<SalesProductOption[]>([])
+const sampleLoading = ref(false)
+const sampleSupplierId = ref('')
+const supplierOptions = ref<SupplierOption[]>([])
+const supplierLoading = ref(false)
+const quickOpen = ref(false)
+const quickDraft = ref({ brandId: '', partNo: '', packageType: '' })
+/** 弹窗里手工填的样品产品，确认入库时才真正创建品牌与产品。 */
+interface PendingSampleProduct {
+  brandId: string
+  brandName: string
+  partNo: string
+  packageType: string
+  productId?: string
+}
+const pendingProducts = ref<Record<string, PendingSampleProduct>>({})
+const productSelect = ref<{ blur: () => void } | null>(null)
+const productFilter = ref('')
+const brands = ref<BrandOption[]>([])
+const quickBrandFilter = ref('')
+const visibleBrands = computed(() => {
+  const query = quickBrandFilter.value.trim().toLowerCase()
+  return query ? brands.value.filter((brand) => brand.name.toLowerCase().includes(query)) : brands.value
+})
 const productIds = ref<string[]>([]),
   orderIds = ref<string[]>([])
 const drafts = ref<Record<string, MultiInboundProduct>>({})
@@ -39,9 +77,13 @@ const confirmed = ref(false)
 const requestKey = crypto.randomUUID()
 const photos = ref<PurchaseReceipt['photos']>([])
 const pendingPhotos = ref<{ file: File; preview: PurchaseReceipt['photos'][number] }[]>([])
-const inboundReceiptTypes: AttachmentTypeDef[] = [
-  { key: 'INBOUND_RECEIPT', label: '收货回签', slots: 'unlimited' },
-]
+const inboundReceiptTypes = computed<AttachmentTypeDef[]>(() => [
+  {
+    key: 'INBOUND_RECEIPT',
+    label: isSampleInbound.value ? '收货记录' : '收货回签',
+    slots: 'unlimited',
+  },
+])
 const pendingLines = computed(() =>
   store.state.orders.flatMap((order) =>
     order.lines.map((line) => ({
@@ -51,7 +93,25 @@ const pendingLines = computed(() =>
     })),
   ),
 )
-const catalog = computed(() => pendingInboundProducts(pendingLines.value))
+const purchaseCatalog = computed(() => pendingInboundProducts(pendingLines.value))
+/** 样品入库可选全部产品；采购入库只列待入库产品。 */
+const catalog = computed<Array<MultiInboundProduct & { pending?: number }>>(() =>
+  isPurchaseInbound.value
+    ? purchaseCatalog.value
+    : sampleProducts.value.map((product) => ({
+        productId: product.id,
+        brand: product.brand,
+        model: product.name,
+        packaging: product.model,
+        batches: [],
+      })),
+)
+const visibleCatalog = computed(() => {
+  const query = productFilter.value.toLowerCase()
+  return query
+    ? catalog.value.filter((product) => productLabel(product).toLowerCase().includes(query))
+    : catalog.value
+})
 const products = computed(() =>
   productIds.value.map((id) => drafts.value[id]).filter((p): p is MultiInboundProduct => !!p),
 )
@@ -78,23 +138,252 @@ watch(productIds, (ids) => {
     const source = catalog.value.find((product) => product.productId === id)
     if (source && !drafts.value[id]) drafts.value[id] = { ...source, batches: [newBatch()] }
   }
+  productFilter.value = ''
   dirty.value = true
 })
 watch(candidates, (items) => {
   orderIds.value = orderIds.value.filter((id) => items.some((item) => item.order.id === id))
 })
-watch(inboundType, () => {
+watch(inboundType, (type) => {
   productIds.value = []
   orderIds.value = []
   drafts.value = {}
   photos.value = []
+  sampleSupplierId.value = ''
   dirty.value = true
+  if (type === 'SAMPLE') {
+    void loadSampleProducts()
+    void loadSupplierOptions()
+  }
 })
+async function loadSupplierOptions() {
+  if (supplierOptions.value.length || supplierLoading.value) return
+  supplierLoading.value = true
+  try {
+    supplierOptions.value = await fetchSupplierOptions()
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  } finally {
+    supplierLoading.value = false
+  }
+}
+function supplierLabel(supplier: SupplierOption) {
+  return supplier.shortName ? `${supplier.name}（${supplier.shortName}）` : supplier.name
+}
+const supplierFilter = ref('')
+const visibleSupplierOptions = computed(() => {
+  const query = supplierFilter.value.trim().toLowerCase()
+  return query
+    ? supplierOptions.value.filter((supplier) => supplierLabel(supplier).toLowerCase().includes(query))
+    : supplierOptions.value
+})
+function filterSupplier(query: string) {
+  supplierFilter.value = query
+}
+/** 输入到一半直接关掉下拉时，把输入内容留在输入框里，确认入库时再建档。 */
+function onSupplierVisible(visible: boolean) {
+  if (visible) {
+    supplierFilter.value = ''
+    return
+  }
+  const query = supplierFilter.value.trim()
+  supplierFilter.value = ''
+  if (!query || /^\d+$/.test(sampleSupplierId.value)) return
+  const match = supplierOptions.value.find(
+    (supplier) => supplier.name === query || supplierLabel(supplier) === query,
+  )
+  sampleSupplierId.value = match ? String(match.id) : query
+}
+function onSupplierClear() {
+  supplierFilter.value = ''
+  sampleSupplierId.value = ''
+}
+/**
+ * 确认入库时才把手动输入的供应商名称落库：已存在同名供应商直接复用，否则按名称建档。
+ * 中途取消不会留下空壳供应商。
+ */
+async function resolveSampleSupplier(): Promise<SupplierOption> {
+  const value = sampleSupplierId.value.trim()
+  const existing = /^\d+$/.test(value)
+    ? supplierOptions.value.find((item) => String(item.id) === value)
+    : supplierOptions.value.find((item) => item.name === value || supplierLabel(item) === value)
+  if (existing) {
+    sampleSupplierId.value = String(existing.id)
+    return existing
+  }
+  if (!value || /^\d+$/.test(value)) {
+    throw Error('供应商信息已失效，请重新选择')
+  }
+  const input: SupplierInput = {
+    code: null,
+    name: value,
+    shortName: null,
+    category: null,
+    enabled: true,
+    address: null,
+    shippingAddresses: null,
+    contact: null,
+    contactPhone: null,
+    contacts: null,
+    taxNo: null,
+    bankName: null,
+    bankAccount: null,
+    accountName: null,
+    paymentTerms: null,
+    remark: null,
+  }
+  const created = await saveSupplier(input)
+  const option: SupplierOption = {
+    id: created.id,
+    code: created.code,
+    name: created.name,
+    shortName: created.shortName,
+  }
+  supplierOptions.value = [option, ...supplierOptions.value]
+  sampleSupplierId.value = String(option.id)
+  return option
+}
+async function loadSampleProducts() {
+  if (sampleProducts.value.length || sampleLoading.value) return
+  sampleLoading.value = true
+  try {
+    sampleProducts.value = await fetchSalesProducts()
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  } finally {
+    sampleLoading.value = false
+  }
+}
+async function openQuickProduct(partNo = '') {
+  productSelect.value?.blur()
+  productFilter.value = ''
+  quickDraft.value = { brandId: '', partNo: partNo.trim(), packageType: '' }
+  quickOpen.value = true
+  if (brands.value.length) return
+  try {
+    brands.value = await fetchBrandOptions()
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  }
+}
+/** 确认只把手工填写的产品加入本次入库，品牌与产品在确认入库时统一创建。 */
+function applyQuickProduct() {
+  const partNo = quickDraft.value.partNo.trim()
+  const packageType = quickDraft.value.packageType.trim()
+  const brandRaw = quickDraft.value.brandId.trim()
+  if (!partNo) return ElMessage.warning('请填写型号')
+  if (!brandRaw) return ElMessage.warning('请选择或输入品牌')
+  if (!packageType) return ElMessage.warning('请填写封装')
+  const brand = /^\d+$/.test(brandRaw)
+    ? brands.value.find((item) => String(item.id) === brandRaw)
+    : brands.value.find((item) => item.name === brandRaw)
+  if (!brand && /^\d+$/.test(brandRaw)) return ElMessage.warning('品牌信息已失效，请重新选择')
+  const id = `new-${crypto.randomUUID()}`
+  pendingProducts.value[id] = {
+    brandId: brand ? String(brand.id) : '',
+    brandName: brand?.name || brandRaw,
+    partNo,
+    packageType,
+  }
+  const brandName = brand?.name || brandRaw
+  const option: SalesProductOption = {
+    id,
+    code: id,
+    supplierIds: [],
+    supplierNames: '',
+    brand: brandName,
+    name: partNo,
+    model: packageType,
+    unit: '个',
+    stock: 0,
+    price: 0,
+    tax: 13,
+    cost: 0,
+    estimatedCost: null,
+    minCost: null,
+    maxCost: null,
+  }
+  sampleProducts.value = [option, ...sampleProducts.value]
+  if (!productIds.value.includes(id)) productIds.value = [...productIds.value, id]
+  quickOpen.value = false
+}
+function filterQuickBrand(query: string) {
+  quickBrandFilter.value = query
+}
+/** 输入完品牌直接关掉下拉时，把输入内容留在框里，确认入库时再建品牌。 */
+function onQuickBrandVisible(visible: boolean) {
+  if (visible) {
+    quickBrandFilter.value = ''
+    return
+  }
+  const query = quickBrandFilter.value.trim()
+  quickBrandFilter.value = ''
+  if (!query || /^\d+$/.test(quickDraft.value.brandId)) return
+  const match = brands.value.find((brand) => brand.name === query)
+  quickDraft.value.brandId = match ? String(match.id) : query
+}
+function onQuickBrandClear() {
+  quickBrandFilter.value = ''
+  quickDraft.value.brandId = ''
+}
+/**
+ * 确认入库时统一落库：先建品牌（手工填的才建）和产品，再替换入库明细里的临时产品 ID。
+ * 已建好的结果记在 pendingProducts 上，失败重试不会重复创建。
+ */
+async function resolveSampleProducts(): Promise<Map<string, string>> {
+  const resolved = new Map<string, string>()
+  for (const [tempId, draft] of Object.entries(pendingProducts.value)) {
+    if (!productIds.value.includes(tempId)) continue
+    if (draft.productId) {
+      resolved.set(tempId, draft.productId)
+      continue
+    }
+    let brandId = draft.brandId
+    if (!brandId) {
+      const created = await saveBrand({
+        code: null,
+        name: draft.brandName,
+        manufacturer: null,
+        enabled: true,
+        remark: null,
+      })
+      brandId = String(created.id)
+      draft.brandId = brandId
+      brands.value = [
+        { id: created.id, code: created.code, name: created.name, manufacturer: created.manufacturer },
+        ...brands.value,
+      ]
+    }
+    const productId = await saveProduct({
+      brandId: Number(brandId),
+      partNo: draft.partNo,
+      packageType: draft.packageType,
+      description: null,
+      mpq: null,
+    })
+    draft.productId = String(productId)
+    resolved.set(tempId, String(productId))
+  }
+  return resolved
+}
 function columns(product: MultiInboundProduct) {
   return inboundAllocationColumns(pendingLines.value, product.productId, orderIds.value)
 }
 function productLabel(product: MultiInboundProduct) {
   return [product.model, product.brand, product.packaging].filter(Boolean).join(' · ')
+}
+function filterProduct(query: string) {
+  productFilter.value = query.trim()
+}
+function onCatalogVisible(visible: boolean) {
+  if (!visible) productFilter.value = ''
+}
+/** 搜不到产品时直接回车，把输入的型号带进新建产品弹窗。 */
+function onProductEnter(event: KeyboardEvent) {
+  if (!isSampleInbound.value || event.isComposing || !productFilter.value) return
+  if (visibleCatalog.value.length) return
+  event.preventDefault()
+  void openQuickProduct(productFilter.value)
 }
 function allocation(batch: MultiInboundBatch, product: MultiInboundProduct) {
   return columns(product).reduce(
@@ -168,33 +457,71 @@ function summary(product: MultiInboundProduct) {
 }
 async function save() {
   if (saving.value) return
-  if (!isPurchaseInbound.value) return ElMessage.warning('该入库类型暂未开放')
   try {
     if (!confirmed.value) return ElMessage.warning('请勾选入库确认')
     if (!receivedAt.value) return ElMessage.warning('请填写入库时间')
-    if (!photos.value.length) return ElMessage.warning('请上传收货回签')
-    const lines = buildMultiInboundLines(products.value, pendingLines.value, orderIds.value)
-    const first = selectedOrders.value[0]!.order
-    const receipt: PurchaseReceipt = {
-      id: crypto.randomUUID(),
-      requestKey,
-      code: '',
-      orderId: first.id,
-      orderIds: [...orderIds.value],
-      warehouse: first.warehouse,
-      lines,
-      quality: '合格',
-      qualityNote: '',
-      inspector: '',
-      inspectionDepartment: '',
-      inspectedAt: '',
-      confirmed: confirmed.value,
-      receivedAt: receivedAt.value,
-      keeper: auth.user?.name || '入库员',
-      department: auth.user?.department || '',
-      photos: photos.value,
-    }
+    if (!isSampleInbound.value && !photos.value.length)
+      return ElMessage.warning('请上传收货回签')
+    if (isSampleInbound.value && !sampleSupplierId.value.trim())
+      return ElMessage.warning('请选择或输入供应商')
     saving.value = true
+    let receipt: PurchaseReceipt
+    if (isSampleInbound.value) {
+      // 先按临时产品 ID 校验明细，避免建了品牌/产品之后才发现批次不合法。
+      buildSampleInboundLines(products.value)
+      const sampleSupplier = await resolveSampleSupplier()
+      const resolvedIds = await resolveSampleProducts()
+      const resolvedProducts = products.value.map((product) => {
+        const resolvedId = resolvedIds.get(product.productId)
+        return resolvedId ? { ...product, productId: resolvedId } : product
+      })
+      receipt = {
+        id: crypto.randomUUID(),
+        requestKey,
+        code: '',
+        inboundType: 'SAMPLE',
+        supplierId: String(sampleSupplier.id),
+        supplierName: sampleSupplier.name,
+        orderId: '',
+        orderIds: [],
+        warehouse: '深圳盐田仓',
+        lines: buildSampleInboundLines(resolvedProducts),
+        quality: '合格',
+        qualityNote: '',
+        inspector: '',
+        inspectionDepartment: '',
+        inspectedAt: '',
+        confirmed: confirmed.value,
+        receivedAt: receivedAt.value,
+        keeper: auth.user?.name || '入库员',
+        department: auth.user?.department || '',
+        photos: photos.value,
+      }
+    } else {
+      if (!orderIds.value.length) throw Error('请选择采购单')
+      const lines = buildMultiInboundLines(products.value, pendingLines.value, orderIds.value)
+      const first = selectedOrders.value[0]!.order
+      receipt = {
+        id: crypto.randomUUID(),
+        requestKey,
+        code: '',
+        inboundType: 'PURCHASE',
+        orderId: first.id,
+        orderIds: [...orderIds.value],
+        warehouse: first.warehouse,
+        lines,
+        quality: '合格',
+        qualityNote: '',
+        inspector: '',
+        inspectionDepartment: '',
+        inspectedAt: '',
+        confirmed: confirmed.value,
+        receivedAt: receivedAt.value,
+        keeper: auth.user?.name || '入库员',
+        department: auth.user?.department || '',
+        photos: photos.value,
+      }
+    }
     const created = await store.saveReceipt(receipt)
     if (pendingPhotos.value.length && created?.id) {
       let failed = 0
@@ -291,7 +618,7 @@ async function selectPhotos(files: File[]) {
     ></template>
     <h3 class='purchase-section multi-section-heading'>入库信息</h3>
     <el-form label-position='top' :disabled='saving' class='multi-inbound-info'>
-      <el-form-item label='入库类型' required>
+      <el-form-item label='入库类型' required class='multi-inbound-own-row'>
         <el-select v-model='inboundType' aria-label='选择入库类型'>
           <el-option
             v-for='item in inboundTypes'
@@ -301,34 +628,78 @@ async function selectPhotos(files: File[]) {
           />
         </el-select>
       </el-form-item>
+      <el-form-item v-if='isSampleInbound' label='供应商' required class='multi-inbound-own-row'>
+        <el-select
+          v-model='sampleSupplierId'
+          filterable
+          allow-create
+          default-first-option
+          clearable
+          :loading='supplierLoading'
+          :filter-method='filterSupplier'
+          placeholder='选择或输入供应商名称'
+          aria-label='选择或输入供应商名称'
+          @visible-change='onSupplierVisible'
+          @clear='onSupplierClear'
+        >
+          <el-option
+            v-for='supplier in visibleSupplierOptions'
+            :key='supplier.id'
+            :label='supplierLabel(supplier)'
+            :value='String(supplier.id)'
+          />
+        </el-select>
+        <div class='multi-picker-hint'>
+          手动输入的供应商将被新建，详细资料请在供应商档案中稍后维护。
+        </div>
+      </el-form-item>
     </el-form>
-    <template v-if='isPurchaseInbound'>
-      <h3 class='purchase-section multi-section-heading'>
-        入库产品与批次 <small>已选 {{ products.length }} 个产品</small>
-      </h3>
-      <el-form label-position='top' :disabled='saving' class='multi-product-picker'>
-        <el-form-item label='本次入库产品' required>
-          <el-select
-            v-model='productIds'
-            multiple
-            filterable
-            clearable
-            placeholder='选择入库产品'
-            aria-label='选择入库产品'
+    <h3 class='purchase-section multi-section-heading'>
+      入库产品与批次
+      <small>
+        {{ '已选 ' + products.length + ' 个产品' }}
+      </small>
+    </h3>
+    <el-form
+      v-loading='sampleLoading'
+      label-position='top'
+      :disabled='saving'
+      class='multi-product-picker'
+    >
+      <el-form-item label='本次入库产品' required>
+        <el-select
+          ref='productSelect'
+          v-model='productIds'
+          multiple
+          filterable
+          clearable
+          :filter-method='filterProduct'
+          placeholder='选择入库产品'
+          aria-label='选择入库产品'
+          @visible-change='onCatalogVisible'
+          @keydown.enter='onProductEnter'
+        >
+          <template v-if='isSampleInbound' #header>
+            <div class='multi-create-option' @click='openQuickProduct(productFilter)'>
+              还未添加产品？<span class='multi-create-option-action'>点击快速创建</span>
+            </div>
+          </template>
+          <el-option
+            v-for='product in visibleCatalog'
+            :key='product.productId'
+            :value='product.productId'
+            :label='productLabel(product)'
           >
-            <el-option
-              v-for='product in catalog'
-              :key='product.productId'
-              :value='product.productId'
-              :label='productLabel(product)'
-            >
-              <span class='multi-option-model'>{{ product.model }}</span>
-              <span class='multi-option-meta'>{{ product.brand }} · {{ product.packaging }}</span>
-              <span class='multi-option-pending'>待交 {{ product.pending.toLocaleString('zh-CN') }}</span>
-            </el-option>
-          </el-select>
-        </el-form-item>
-      </el-form>
+            <span class='multi-option-model'>{{ product.model }}</span>
+            <span class='multi-option-meta'>{{ product.brand }} · {{ product.packaging }}</span>
+            <span v-if='isPurchaseInbound' class='multi-option-pending'>待交 {{ (product.pending || 0).toLocaleString('zh-CN') }}</span>
+          </el-option>
+        </el-select>
+        <div v-if='isSampleInbound' class='multi-picker-hint'>
+          手动填写的产品将被新建，详细资料请在产品信息中稍后维护。
+        </div>
+      </el-form-item>
+    </el-form>
     <el-empty v-if="!products.length" description="请选择入库产品" :image-size="52" />
     <div v-else class="multi-products">
       <section v-for="product in products" :key="product.productId" class="multi-product">
@@ -351,28 +722,30 @@ async function selectPhotos(files: File[]) {
         <el-table :data="product.batches" row-key="id" size="small" class="multi-batch-table">
           <el-table-column type="index" label="#" width="45" />
           <el-table-column min-width="160"
-            ><template #header>Date Code<span class="multi-required"> *</span></template
+            ><template #header
+              >Date Code<span v-if="isPurchaseInbound" class="multi-required"> *</span></template
             ><template #default="{ row }"
               ><el-input
                 v-model="row.dateCode"
                 maxlength="32"
-                required
-                aria-required="true"
+                :required="isPurchaseInbound"
+                :aria-required="isPurchaseInbound"
                 aria-label="Date Code"
-                placeholder="原厂日期码"
+                :placeholder="isPurchaseInbound ? '原厂日期码' : '原厂日期码（选填）'"
                 :disabled="saving"
                 @input="dirty = true" /></template
           ></el-table-column>
           <el-table-column min-width="205"
-            ><template #header>Lot Code<span class="multi-required"> *</span></template
+            ><template #header
+              >Lot Code<span v-if="isPurchaseInbound" class="multi-required"> *</span></template
             ><template #default="{ row }"
               ><el-input
                 v-model="row.lotCode"
                 maxlength="64"
-                required
-                aria-required="true"
+                :required="isPurchaseInbound"
+                :aria-required="isPurchaseInbound"
                 aria-label="Lot Code"
-                placeholder="原厂批次号"
+                :placeholder="isPurchaseInbound ? '原厂批次号' : '原厂批次号（选填）'"
                 :disabled="saving"
                 @input="dirty = true" /></template
           ></el-table-column>
@@ -391,7 +764,7 @@ async function selectPhotos(files: File[]) {
                 :disabled="saving"
                 @change="dirty = true" /></template
           ></el-table-column>
-          <el-table-column label="已分配数量" width="125" align="right"
+          <el-table-column v-if="isPurchaseInbound" label="已分配数量" width="125" align="right"
             ><template #default="{ row }">{{
               allocation(row, product).toLocaleString('zh-CN')
             }}</template></el-table-column
@@ -409,6 +782,7 @@ async function selectPhotos(files: File[]) {
         </el-table>
       </section>
     </div>
+    <template v-if="isPurchaseInbound">
     <h3 class="purchase-section multi-section-heading">
       采购单与数量分配
       <small
@@ -525,7 +899,6 @@ async function selectPhotos(files: File[]) {
       </section>
     </div>
     </template>
-    <el-empty v-else description="该入库类型暂未开放" :image-size="52" />
     <h3 class="purchase-section multi-section-heading">入库确认</h3>
     <div class="multi-inbound-confirm">
       <div class="multi-inbound-confirm-field">
@@ -551,7 +924,13 @@ async function selectPhotos(files: File[]) {
         />
       </div>
     </div>
-    <p class="purchase-tip">收货回签为必传，支持 PDF、图片等格式。</p>
+    <p class="purchase-tip">
+      {{
+        isSampleInbound
+          ? '收货记录为选填，可上传收货照片，支持 PDF、图片等格式。'
+          : '收货回签为必传，支持 PDF、图片等格式。'
+      }}
+    </p>
     <AttachmentTiles
       :attachments="photos"
       :types="inboundReceiptTypes"
@@ -562,19 +941,72 @@ async function selectPhotos(files: File[]) {
     />
     <template #footer
       ><span class="multi-footer-total"
-        >{{ products.length }} 个产品 · {{ orderIds.length }} 张采购单 ·
+        >{{ products.length }} 个产品 ·
+        {{ isSampleInbound ? '样品入库' : orderIds.length + ' 张采购单' }} ·
         <b>{{ quantity.toLocaleString('zh-CN') }}</b> 件</span
       ><el-button :disabled="saving" @click="close()">取消</el-button
       ><el-button
         type="primary"
-        :disabled="orderIds.length < 1 || !products.length"
+        :disabled="!products.length || (!isSampleInbound && orderIds.length < 1)"
         :loading="saving"
         @click="save"
         >确认入库</el-button
       ></template
     >
   </el-dialog>
+  <el-dialog
+    v-model="quickOpen"
+    title="新建样品产品"
+    width="min(460px, 94vw)"
+    append-to-body
+    :close-on-click-modal="false"
+    class="purchase-dialog"
+  >
+    <el-form label-position="top">
+      <el-form-item label="型号" required>
+        <el-input
+          v-model="quickDraft.partNo"
+          maxlength="64"
+          show-word-limit
+          placeholder="如 ET7303Y"
+        />
+      </el-form-item>
+      <el-form-item label="品牌" required>
+        <el-select
+          v-model="quickDraft.brandId"
+          filterable
+          allow-create
+          default-first-option
+          clearable
+          :filter-method="filterQuickBrand"
+          placeholder="选择或输入品牌名称"
+          style="width: 100%"
+          @visible-change="onQuickBrandVisible"
+          @clear="onQuickBrandClear"
+        >
+          <el-option
+            v-for="brand in visibleBrands"
+            :key="brand.id"
+            :label="brand.name"
+            :value="String(brand.id)"
+          />
+        </el-select>
+        <div class="multi-picker-hint">手动输入的品牌将被新建，详细资料请在品牌管理中稍后维护。</div>
+      </el-form-item>
+      <el-form-item label="封装" required>
+        <el-input v-model="quickDraft.packageType" maxlength="64" placeholder="如 QFN14" />
+      </el-form-item>
+      <p class="purchase-tip">
+        确认后加入本次入库；品牌与产品在点「确认入库」时统一创建，详细资料可在产品信息中稍后补全。
+      </p>
+    </el-form>
+    <template #footer>
+      <el-button @click="quickOpen = false">取消</el-button>
+      <el-button type="primary" @click="applyQuickProduct">确认</el-button>
+    </template>
+  </el-dialog>
 </template>
+
 
 <style scoped>
 .multi-heading {
@@ -593,6 +1025,10 @@ async function selectPhotos(files: File[]) {
 }
 .multi-inbound-info .el-form-item {
   margin-bottom: 10px;
+}
+/* 独占一行但保持原来的半栏宽度 */
+.multi-inbound-info .multi-inbound-own-row {
+  grid-column: 1;
 }
 .multi-inbound-info :deep(.el-date-editor) {
   width: 100%;
@@ -613,6 +1049,26 @@ async function selectPhotos(files: File[]) {
 }
 .multi-product-picker .el-select {
   width: 100%;
+}
+.multi-picker-hint {
+  margin: 4px 0 0;
+  color: #8b95a3;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.multi-create-option {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #606266;
+  font-size: 13px;
+  cursor: pointer;
+}
+.multi-create-option-action {
+  color: var(--el-color-primary);
+}
+.multi-create-option:hover .multi-create-option-action {
+  text-decoration: underline;
 }
 .multi-option-model {
   display: inline-block;
