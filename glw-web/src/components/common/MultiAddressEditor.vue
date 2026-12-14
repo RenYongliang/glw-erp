@@ -52,12 +52,7 @@ function remove(index: number) {
 
 <template>
   <div class="multi-editor">
-    <div
-      v-for="(item, index) in rows"
-      :key="index"
-      class="multi-editor-row"
-      :class="{ 'is-default': !placeholderRow && item.default }"
-    >
+    <div v-for="(item, index) in rows" :key="index" class="multi-editor-row">
       <el-input
         :model-value="item.address"
         :disabled="disabled"

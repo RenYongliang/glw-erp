@@ -10,25 +10,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background: var(--el-fill-color-blank);
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
 }
 
-.multi-editor-row:hover {
-  border-color: var(--el-border-color);
-}
-
-.multi-editor-row.is-default {
-  border-color: var(--el-color-primary-light-7);
-  background: var(--el-color-primary-light-9);
-}
-
-.multi-editor-row :deep(.el-input) {
+.multi-editor-row .el-input {
   flex: 1;
   min-width: 0;
 }
@@ -63,15 +47,16 @@
 }
 
 .multi-editor-default:hover:not(:disabled) {
-  border-color: var(--el-color-primary-light-5);
-  color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-success-light-5);
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
 }
 
+/* 默认项只用绿色标识，不加整行背景和边框 */
 .multi-editor-default.is-default {
   border-color: transparent;
-  background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
+  background: transparent;
+  color: var(--el-color-success);
   font-weight: 600;
   cursor: default;
 }
