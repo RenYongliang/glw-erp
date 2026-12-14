@@ -94,7 +94,8 @@ function applyCustomerShippingDefaults() {
   const customer = customers.value.find((c) => c.id === order?.customerId);
   if (!customer) return;
   const info = shippingInfo.value;
-  if (!info.address.trim()) info.address = customer.address || order?.address || '';
+  // 优先默认收货地址，未维护收货地址时退回客户办公地址。
+  if (!info.address.trim()) info.address = customer.deliveryAddress || customer.address || order?.address || '';
   if (!info.recipient.trim()) info.recipient = customer.contact || '';
   if (!info.phone.trim()) info.phone = customer.phone || '';
 }
@@ -487,6 +488,7 @@ function chooseOrder(o: SalesOrder) {
     if (!shipment.value.shippedAt)
       shipment.value.shippedAt = new Date().toLocaleString("sv-SE").slice(0, 16);
   }
+  applyCustomerShippingDefaults();
   picker.value = "";
   dirty.value = true;
 }

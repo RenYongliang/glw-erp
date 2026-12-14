@@ -83,7 +83,8 @@ function fillShippingDefaults() {
   }
   const customer = customers.value.find((c) => c.id === id)
   if (customer) {
-    shippingInfo.value.address ||= customer.address
+    // 优先默认收货地址，未维护收货地址时退回客户办公地址。
+    shippingInfo.value.address ||= customer.deliveryAddress || customer.address
     shippingInfo.value.recipient ||= customer.contact
     shippingInfo.value.phone ||= customer.phone
   }

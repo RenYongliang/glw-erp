@@ -23,6 +23,7 @@ import {
   attachmentTypeLabel,
   type AttachmentTypeDef,
 } from '../../domain/attachments'
+import { parseContacts, primaryContact } from '../../domain/contacts'
 import { purchaseContractPdf } from '../../domain/purchaseContract'
 import {
   purchaseSupplierName,
@@ -147,17 +148,21 @@ const supplierList = ref<Supplier[]>([])
 const productList = ref<Product[]>([])
 async function loadSupplierList() {
   try {
-    supplierList.value = (await fetchSuppliers()).map((row) => ({
-      id: String(row.id),
-      name: row.name,
-      code: row.code || '',
-      contact: row.contact || '',
-      phone: row.contactPhone || '',
-      address: row.address || '',
-      bank: row.bankName || '',
-      account: row.bankAccount || '',
-      enabled: row.enabled,
-    }))
+    supplierList.value = (await fetchSuppliers()).map((row) => {
+      // 合同、订单上的供方联系人取档案的默认联系人，旧数据退回单联系人字段。
+      const contact = primaryContact(parseContacts(row.contacts, row.contact, row.contactPhone))
+      return {
+        id: String(row.id),
+        name: row.name,
+        code: row.code || '',
+        contact: contact.contact,
+        phone: contact.phone,
+        address: row.address || '',
+        bank: row.bankName || '',
+        account: row.bankAccount || '',
+        enabled: row.enabled,
+      }
+    })
   } catch (e) {
     ElMessage.error(`供应商列表加载失败：${(e as Error).message}`)
   }
@@ -530,6 +535,9 @@ function openPicker(name: string) {
 const savedOrder = ref<PurchaseOrder | null>(null),
   successOpen = ref(false),
   contractUploadState = ref<'idle' | 'uploaded' | 'failed'>('idle')
+/** 打印合同时用供应商档案的默认联系人补全订单上没填的字段。 */
+const contractSupplier = computed(() =>
+  supplierList.value.find((s) => s.id === savedOrder.value?.supplierId))
 /** 新增订单保存后自动生成采购合同并归档到订单附件。 */
 async function archiveContract(order: PurchaseOrder) {
   try {
@@ -1260,7 +1268,7 @@ function quickFill() {
           采购合同自动上传失败，可在订单附件中手动上传。
         </template>
       </p>
-      <PurchaseContractActions v-if="savedOrder" :order="savedOrder" />
+      <PurchaseContractActions v-if="savedOrder" :order="savedOrder" :supplier="contractSupplier" />
     </div>
     <template #footer
       ><el-button type="primary" @click="successOpen = false">完成</el-button></template

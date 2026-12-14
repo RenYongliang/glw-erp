@@ -2,11 +2,22 @@
 import { computed, ref } from 'vue'
 import { Printer, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { purchaseSupplierName, type PurchaseOrder } from '../../domain/purchase'
+import { purchaseSupplierName, type PurchaseOrder, type Supplier } from '../../domain/purchase'
 import { purchaseContractHtml, purchaseContractPdf, purchaseContractStyles } from '../../domain/purchaseContract'
-const props = defineProps<{order: PurchaseOrder}>()
+const props = defineProps<{order: PurchaseOrder; supplier?: Supplier}>()
 const preview = ref(false), busy = ref(false)
-const document = computed(() => purchaseContractHtml(props.order))
+/** 订单快照优先；订单上没填时回退到供应商档案的默认联系人/地址。 */
+const contractOrder = computed<PurchaseOrder>(() => {
+  const supplier = props.supplier
+  if (!supplier) return props.order
+  return {
+    ...props.order,
+    contact: props.order.contact?.trim() || supplier.contact,
+    phone: props.order.phone?.trim() || supplier.phone,
+    supplierAddress: props.order.supplierAddress?.trim() || supplier.address || '',
+  }
+})
+const document = computed(() => purchaseContractHtml(contractOrder.value))
 function check() {
   if (!purchaseSupplierName(props.order) || !props.order.lines.length) {
     ElMessage.warning('请先填写供应商并添加采购产品')
@@ -26,7 +37,7 @@ async function download() {
   if(!check()) return
   busy.value = true
   try {
-    const blob = await purchaseContractPdf(props.order)
+    const blob = await purchaseContractPdf(contractOrder.value)
     const url = URL.createObjectURL(blob), a = window.document.createElement('a')
     a.href=url; a.download=`采购合同-${props.order.code || '草稿'}.pdf`; a.click()
     setTimeout(()=>URL.revokeObjectURL(url),60000)
