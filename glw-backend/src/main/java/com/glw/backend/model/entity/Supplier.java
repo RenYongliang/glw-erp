@@ -56,6 +56,10 @@ public class Supplier {
     @TableField("contact_phone")
     private String contactPhone;
 
+    /** 联系人列表（JSON 数组，元素含 contact/phone）；第一条同步到 contact/contact_phone。 */
+    @TableField("contacts")
+    private String contacts;
+
     /** 税号。 */
     @TableField("tax_no")
     private String taxNo;

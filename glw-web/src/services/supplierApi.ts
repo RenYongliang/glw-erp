@@ -19,6 +19,7 @@ export interface SupplierRecord {
   shippingAddresses: string | null
   contact: string | null
   contactPhone: string | null
+  contacts: string | null
   taxNo: string | null
   bankName: string | null
   bankAccount: string | null

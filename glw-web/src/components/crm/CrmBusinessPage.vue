@@ -11,7 +11,9 @@ import { fetchCustomerProductCodes, saveCustomerProductCode, deleteCustomerProdu
 import { downloadExport } from '../../services/exportApi'
 import { today } from '../../domain/purchase'
 import { defaultAddressText, parseAddresses, serializeAddresses, type AddressEntry } from '../../domain/addresses'
+import { parseContacts, primaryContact, serializeContacts, type ContactEntry } from '../../domain/contacts'
 import MultiAddressEditor from '../common/MultiAddressEditor.vue'
+import MultiContactEditor from '../common/MultiContactEditor.vue'
 import '../../assets/purchase.css'
 
 const props = defineProps<{ kind: 'customers' | 'followups' }>()
@@ -28,7 +30,7 @@ const filtered = computed(() => {
   const query = keyword.value.trim().toLowerCase()
   if (isCustomer.value) return customers.value.filter(row => (!settlement.value || row.settleType === settlement.value)
     && (!category.value || (category.value === 'unclassified' ? !row.category : row.category === category.value))
-    && [row.name, row.shortName, row.category, row.address, row.deliveryAddresses, row.contact, row.contactPhone, row.landline, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
+    && [row.name, row.shortName, row.category, row.address, row.deliveryAddresses, row.contact, row.contactPhone, row.contacts, row.landline, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
   return visits.value.filter(row => (!filterCustomer.value || row.customerId === filterCustomer.value)
     && (!stage.value || row.stage === stage.value)
     && (!dates.value?.length || (row.visitTime.slice(0, 10) >= dates.value[0]! && row.visitTime.slice(0, 10) <= dates.value[1]!))
@@ -58,7 +60,7 @@ watch(() => props.kind, () => { keyword.value = ''; settlement.value = ''; filte
 
 const editor = ref(false), editingCustomer = ref(false), readonly = ref(false), saving = ref(false)
 const editingId = ref<number>(), version = ref<number>(), form = ref<FormInstance>()
-const customerDraft = ref({ name: '', shortName: '', category: '', address: '', deliveryAddresses: [] as AddressEntry[], contact: '', contactPhone: '', landline: '', settleType: '' })
+const customerDraft = ref({ name: '', shortName: '', category: '', address: '', deliveryAddresses: [] as AddressEntry[], contacts: [] as ContactEntry[], landline: '', settleType: '' })
 const visitDraft = ref({ customerId: undefined as number | undefined, visitTime: '', project: '', originalPartNo: '',
   productId: undefined as number | undefined, demandQuantity: undefined as number | undefined,
   unitPrice: undefined as number | undefined, taxIncluded: 1, progress: '', stage: '初次沟通', detail: '' })
@@ -75,7 +77,8 @@ function openCustomer(row?: CustomerRecord, read = false) {
   editingCustomer.value = true; readonly.value = read; editingId.value = row?.id; version.value = row?.version
   customerDraft.value = { name: row?.name || '', shortName: row?.shortName || '', category: row?.category || '', address: row?.address || '',
     deliveryAddresses: parseAddresses(row?.deliveryAddresses),
-    contact: row?.contact || '', contactPhone: row?.contactPhone || '', landline: row?.landline || '', settleType: row?.settleType || '' }
+    contacts: parseContacts(row?.contacts, row?.contact, row?.contactPhone),
+    landline: row?.landline || '', settleType: row?.settleType || '' }
   editor.value = true
 }
 function openVisit(row?: VisitRecord, read = false, customerId?: number) {
@@ -95,12 +98,18 @@ async function submit() {
   if (!await form.value?.validate().catch(() => false)) return
   saving.value = true
   try {
-    if (editingCustomer.value) await saveCustomer({
-      ...customerDraft.value,
-      name: customerDraft.value.name.trim(),
-      deliveryAddresses: serializeAddresses(customerDraft.value.deliveryAddresses),
-      version: version.value,
-    }, editingId.value)
+    if (editingCustomer.value) {
+      const primary = primaryContact(customerDraft.value.contacts)
+      await saveCustomer({
+        ...customerDraft.value,
+        name: customerDraft.value.name.trim(),
+        deliveryAddresses: serializeAddresses(customerDraft.value.deliveryAddresses),
+        contact: primary.contact,
+        contactPhone: primary.phone,
+        contacts: serializeContacts(customerDraft.value.contacts),
+        version: version.value,
+      }, editingId.value)
+    }
     else await saveVisit({ ...visitDraft.value, customerId: visitDraft.value.customerId!, productId: visitDraft.value.productId ?? null,
       demandQuantity: visitDraft.value.demandQuantity ?? null, unitPrice: visitDraft.value.unitPrice!, version: version.value }, editingId.value)
     editor.value = false
@@ -256,8 +265,7 @@ async function exportRows() {
         <el-form-item label="客户分类"><el-select v-model="customerDraft.category" clearable placeholder="选择客户分类"><el-option v-for="option in categoryOptions" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
         <el-form-item label="客户座机"><el-input v-model="customerDraft.landline" maxlength="32" placeholder="如：0755-23283548" /></el-form-item>
         <el-form-item label="结算方式"><el-select v-model="customerDraft.settleType" filterable allow-create default-first-option clearable><el-option v-for="option in settlements" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
-        <el-form-item label="联系人"><el-input v-model="customerDraft.contact" maxlength="32" /></el-form-item>
-        <el-form-item label="联系人手机"><el-input v-model="customerDraft.contactPhone" maxlength="11" /></el-form-item>
+        <el-form-item label="联系人" class="crm-full"><MultiContactEditor v-model="customerDraft.contacts" :disabled="readonly || saving" name-placeholder="联系人姓名" phone-placeholder="联系人手机" :phone-maxlength="11" add-text="添加联系人" /></el-form-item>
         <el-form-item label="客户办公地址" class="crm-full"><el-input v-model="customerDraft.address" type="textarea" :rows="2" maxlength="255" /></el-form-item>
         <el-form-item label="客户收货地址" class="crm-full"><MultiAddressEditor v-model="customerDraft.deliveryAddresses" :disabled="readonly || saving" placeholder="请输入收货地址" add-text="添加收货地址" /></el-form-item>
       </template>

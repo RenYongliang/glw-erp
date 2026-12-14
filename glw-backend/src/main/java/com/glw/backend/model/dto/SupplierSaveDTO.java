@@ -16,6 +16,7 @@ public class SupplierSaveDTO {
     @Size(max = 2000) private String shippingAddresses;
     @Size(max = 32) private String contact;
     @Size(max = 32) private String contactPhone;
+    @Size(max = 2000) private String contacts;
     @Size(max = 32) private String taxNo;
     @Size(max = 128) private String bankName;
     @Size(max = 64) private String bankAccount;

@@ -10,6 +10,7 @@ export interface CustomerRecord {
   deliveryAddresses: string | null
   contact: string | null
   contactPhone: string | null
+  contacts: string | null
   landline: string | null
   settleType: string | null
   category: string | null

@@ -20,7 +20,9 @@ import {
 import { fetchBrandOptions, type BrandOption } from '../../services/brandApi'
 import { fetchAllProducts, type ProductRow } from '../../services/productApi'
 import { parseAddresses, serializeAddresses, type AddressEntry } from '../../domain/addresses'
+import { parseContacts, primaryContact, serializeContacts, type ContactEntry } from '../../domain/contacts'
 import MultiAddressEditor from '../common/MultiAddressEditor.vue'
+import MultiContactEditor from '../common/MultiContactEditor.vue'
 import '../../assets/purchase.css'
 
 const props = defineProps<{ kind: 'suppliers' | 'brands' | 'products' }>()
@@ -75,6 +77,7 @@ const filtered = computed(() => {
           row.category,
           row.contact,
           row.contactPhone,
+          row.contacts,
           row.address,
           row.shippingAddresses,
           row.taxNo,
@@ -165,8 +168,7 @@ const supplierDraft = ref({
   enabled: true,
   address: '',
   shippingAddresses: [] as AddressEntry[],
-  contact: '',
-  contactPhone: '',
+  contacts: [] as ContactEntry[],
   taxNo: '',
   bankName: '',
   bankAccount: '',
@@ -224,8 +226,7 @@ function openSupplier(row?: SupplierRecord) {
     enabled: row?.enabled ?? true,
     address: row?.address || '',
     shippingAddresses: parseAddresses(row?.shippingAddresses),
-    contact: row?.contact || '',
-    contactPhone: row?.contactPhone || '',
+    contacts: parseContacts(row?.contacts, row?.contact, row?.contactPhone),
     taxNo: row?.taxNo || '',
     bankName: row?.bankName || '',
     bankAccount: row?.bankAccount || '',
@@ -281,17 +282,21 @@ async function submit() {
   if (!(await form.value?.validate().catch(() => false))) return
   saving.value = true
   try {
-    if (isSupplier.value)
+    if (isSupplier.value) {
+      const primary = primaryContact(supplierDraft.value.contacts)
       await saveSupplier(
         {
           ...supplierDraft.value,
           name: supplierDraft.value.name.trim(),
           shippingAddresses: serializeAddresses(supplierDraft.value.shippingAddresses),
+          contact: primary.contact,
+          contactPhone: primary.phone,
+          contacts: serializeContacts(supplierDraft.value.contacts),
           version: version.value,
         },
         editingId.value,
       )
-    else if (isBrand.value)
+    } else if (isBrand.value)
       await saveSupplierBrand(
         {
           ...brandDraft.value,
@@ -595,11 +600,15 @@ function productLabel(product: ProductRow) {
             inline-prompt
           />
         </el-form-item>
-        <el-form-item label="联系人">
-          <el-input v-model="supplierDraft.contact" maxlength="32" />
-        </el-form-item>
-        <el-form-item label="手机/电话">
-          <el-input v-model="supplierDraft.contactPhone" maxlength="32" />
+        <el-form-item label="联系人" class="supplier-full">
+          <MultiContactEditor
+            v-model="supplierDraft.contacts"
+            :disabled="saving"
+            name-placeholder="联系人姓名"
+            phone-placeholder="手机/电话"
+            :phone-maxlength="32"
+            add-text="添加联系人"
+          />
         </el-form-item>
         <el-form-item label="供应商办公地址" class="supplier-full">
           <el-input v-model="supplierDraft.address" maxlength="255" />

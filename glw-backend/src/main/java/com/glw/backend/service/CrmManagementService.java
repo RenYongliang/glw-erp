@@ -80,6 +80,7 @@ public class CrmManagementService {
                     .set(Customer::getDeliveryAddresses, input.getDeliveryAddresses())
                     .set(Customer::getContact, input.getContact())
                     .set(Customer::getContactPhone, input.getContactPhone())
+                    .set(Customer::getContacts, input.getContacts())
                     .set(Customer::getLandline, input.getLandline()).set(Customer::getSettleType, input.getSettleType())
                     .set(Customer::getVersion, input.getVersion() + 1));
             requireChanged(changed);

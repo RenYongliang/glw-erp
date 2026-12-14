@@ -12,6 +12,7 @@
         <result column="shipping_addresses" property="shippingAddresses" jdbcType="VARCHAR"/>
         <result column="contact" property="contact" jdbcType="VARCHAR"/>
         <result column="contact_phone" property="contactPhone" jdbcType="VARCHAR"/>
+        <result column="contacts" property="contacts" jdbcType="VARCHAR"/>
         <result column="tax_no" property="taxNo" jdbcType="VARCHAR"/>
         <result column="bank_name" property="bankName" jdbcType="VARCHAR"/>
         <result column="bank_account" property="bankAccount" jdbcType="VARCHAR"/>
@@ -26,7 +27,7 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        `id`, `code`, `name`, `short_name`, `category`, `enabled`, `address`, `shipping_addresses`, `contact`, `contact_phone`,
+        `id`, `code`, `name`, `short_name`, `category`, `enabled`, `address`, `shipping_addresses`, `contact`, `contact_phone`, `contacts`,
         `tax_no`, `bank_name`, `bank_account`, `account_name`, `payment_terms`, `remark`, `version`,
         `created_at`, `updated_at`, `created_by`, `updated_by`
     </sql>

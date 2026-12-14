@@ -117,6 +117,7 @@ public class SupplierManagementService {
                     .set(Supplier::getShippingAddresses, input.getShippingAddresses())
                     .set(Supplier::getContact, input.getContact())
                     .set(Supplier::getContactPhone, input.getContactPhone())
+                    .set(Supplier::getContacts, input.getContacts())
                     .set(Supplier::getTaxNo, input.getTaxNo())
                     .set(Supplier::getBankName, input.getBankName())
                     .set(Supplier::getBankAccount, input.getBankAccount())
@@ -346,7 +347,7 @@ public class SupplierManagementService {
         return new SupplierVO(supplier.getId(), supplier.getCode(), supplier.getName(),
                 supplier.getShortName(), supplier.getCategory(), supplier.getEnabled(),
                 supplier.getAddress(), supplier.getShippingAddresses(),
-                supplier.getContact(), supplier.getContactPhone(),
+                supplier.getContact(), supplier.getContactPhone(), supplier.getContacts(),
                 supplier.getTaxNo(), supplier.getBankName(), supplier.getBankAccount(),
                 supplier.getAccountName(), supplier.getPaymentTerms(), supplier.getRemark(),
                 supplier.getVersion(), brands);
