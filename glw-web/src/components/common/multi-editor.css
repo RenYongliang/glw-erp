@@ -1,0 +1,116 @@
+/* 多值编辑器（多地址 / 多联系人）共用样式 */
+.multi-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.multi-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-blank);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.multi-editor-row:hover {
+  border-color: var(--el-border-color);
+}
+
+.multi-editor-row.is-default {
+  border-color: var(--el-color-primary-light-7);
+  background: var(--el-color-primary-light-9);
+}
+
+.multi-editor-row :deep(.el-input) {
+  flex: 1;
+  min-width: 0;
+}
+
+.multi-editor-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.multi-editor-default {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 74px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.multi-editor-default:hover:not(:disabled) {
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.multi-editor-default.is-default {
+  border-color: transparent;
+  background: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+  font-weight: 600;
+  cursor: default;
+}
+
+.multi-editor-default:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.multi-editor-delete {
+  width: 26px;
+  height: 26px;
+  margin-left: 0;
+  padding: 0;
+  color: var(--el-text-color-secondary);
+}
+
+.multi-editor-delete.el-button:hover:not(.is-disabled) {
+  color: var(--el-color-danger);
+}
+
+.multi-editor-add.el-button {
+  width: 100%;
+  height: 34px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  font-weight: 400;
+}
+
+.multi-editor-add.el-button:hover:not(.is-disabled),
+.multi-editor-add.el-button:focus-visible {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.multi-editor-add.el-button.is-disabled {
+  border-color: var(--el-border-color-lighter);
+  background: transparent;
+}

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Check, Delete, Plus } from '@element-plus/icons-vue'
 import type { AddressEntry } from '../../domain/addresses'
+import './multi-editor.css'
 
 const props = withDefaults(
   defineProps<{
@@ -49,8 +51,13 @@ function remove(index: number) {
 </script>
 
 <template>
-  <div class="multi-address-editor">
-    <div v-for="(item, index) in rows" :key="index" class="multi-address-row">
+  <div class="multi-editor">
+    <div
+      v-for="(item, index) in rows"
+      :key="index"
+      class="multi-editor-row"
+      :class="{ 'is-default': !placeholderRow && item.default }"
+    >
       <el-input
         :model-value="item.address"
         :disabled="disabled"
@@ -58,55 +65,39 @@ function remove(index: number) {
         :placeholder="placeholder"
         @update:model-value="(value: string) => updateAddress(index, value)"
       />
-      <template v-if="!placeholderRow">
-        <el-tag v-if="item.default" type="success" effect="plain" class="multi-address-default"
-          >默认</el-tag
+      <div v-if="!placeholderRow" class="multi-editor-actions">
+        <span v-if="item.default" class="multi-editor-default is-default">
+          <el-icon><Check /></el-icon>默认
+        </span>
+        <button
+          v-else
+          type="button"
+          class="multi-editor-default"
+          :disabled="disabled"
+          @click="setDefault(index)"
         >
-        <el-button v-else link type="primary" :disabled="disabled" @click="setDefault(index)"
-          >设为默认</el-button
-        >
+          设为默认
+        </button>
         <el-button
-          link
-          type="danger"
+          class="multi-editor-delete"
+          text
+          circle
+          :icon="Delete"
           :disabled="disabled || modelValue.length <= 1"
+          title="删除"
+          aria-label="删除"
           @click="remove(index)"
-          >删除</el-button
-        >
-      </template>
+        />
+      </div>
     </div>
     <el-button
-      link
-      type="primary"
+      class="multi-editor-add"
+      :icon="Plus"
       :disabled="disabled || !canAdd"
-      class="multi-address-add"
       :title="canAdd ? '' : '请先填写完当前地址'"
       @click="add"
-      >+ {{ addText }}</el-button
     >
+      {{ addText }}
+    </el-button>
   </div>
 </template>
-
-<style scoped>
-.multi-address-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-.multi-address-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.multi-address-row :deep(.el-input) {
-  flex: 1;
-}
-.multi-address-default,
-.multi-address-row :deep(.el-button) {
-  flex: none;
-}
-.multi-address-add {
-  align-self: flex-start;
-  padding-left: 0;
-}
-</style>

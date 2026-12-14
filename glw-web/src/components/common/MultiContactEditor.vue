@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Check, Delete, Plus } from '@element-plus/icons-vue'
 import type { ContactEntry } from '../../domain/contacts'
+import './multi-editor.css'
 
 const props = withDefaults(
   defineProps<{
@@ -59,8 +61,13 @@ function remove(index: number) {
 </script>
 
 <template>
-  <div class="multi-contact-editor">
-    <div v-for="(item, index) in rows" :key="index" class="multi-contact-row">
+  <div class="multi-editor">
+    <div
+      v-for="(item, index) in rows"
+      :key="index"
+      class="multi-editor-row"
+      :class="{ 'is-default': !placeholderRow && item.default }"
+    >
       <el-input
         :model-value="item.contact"
         :disabled="disabled"
@@ -75,55 +82,39 @@ function remove(index: number) {
         :placeholder="phonePlaceholder"
         @update:model-value="(value: string) => updateField(index, 'phone', value)"
       />
-      <template v-if="!placeholderRow">
-        <el-tag v-if="item.default" type="success" effect="plain" class="multi-contact-default"
-          >默认</el-tag
+      <div v-if="!placeholderRow" class="multi-editor-actions">
+        <span v-if="item.default" class="multi-editor-default is-default">
+          <el-icon><Check /></el-icon>默认
+        </span>
+        <button
+          v-else
+          type="button"
+          class="multi-editor-default"
+          :disabled="disabled"
+          @click="setDefault(index)"
         >
-        <el-button v-else link type="primary" :disabled="disabled" @click="setDefault(index)"
-          >设为默认</el-button
-        >
+          设为默认
+        </button>
         <el-button
-          link
-          type="danger"
+          class="multi-editor-delete"
+          text
+          circle
+          :icon="Delete"
           :disabled="disabled || modelValue.length <= 1"
+          title="删除"
+          aria-label="删除"
           @click="remove(index)"
-          >删除</el-button
-        >
-      </template>
+        />
+      </div>
     </div>
     <el-button
-      link
-      type="primary"
+      class="multi-editor-add"
+      :icon="Plus"
       :disabled="disabled || !canAdd"
-      class="multi-contact-add"
       :title="canAdd ? '' : '请先填写完当前联系人'"
       @click="add"
-      >+ {{ addText }}</el-button
     >
+      {{ addText }}
+    </el-button>
   </div>
 </template>
-
-<style scoped>
-.multi-contact-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-.multi-contact-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.multi-contact-row :deep(.el-input) {
-  flex: 1;
-}
-.multi-contact-default,
-.multi-contact-row :deep(.el-button) {
-  flex: none;
-}
-.multi-contact-add {
-  align-self: flex-start;
-  padding-left: 0;
-}
-</style>
