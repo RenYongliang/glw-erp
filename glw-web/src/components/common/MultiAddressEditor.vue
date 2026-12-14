@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { AddressEntry } from '../../domain/addresses'
 
 const props = withDefaults(
@@ -7,11 +8,16 @@ const props = withDefaults(
     disabled?: boolean
     placeholder?: string
     addText?: string
-    emptyText?: string
   }>(),
-  { disabled: false, placeholder: '请输入地址', addText: '添加地址', emptyText: '暂无地址' },
+  { disabled: false, placeholder: '请输入地址', addText: '添加地址' },
 )
 const emit = defineEmits<{ 'update:modelValue': [AddressEntry[]] }>()
+
+/** 没有地址时也展示一个空输入框，用户可以直接录入第一条。 */
+const rows = computed<AddressEntry[]>(() =>
+  props.modelValue.length ? props.modelValue : [{ address: '', default: true }],
+)
+const placeholderRow = computed(() => props.modelValue.length === 0)
 
 function emitList(list: AddressEntry[]) {
   emit('update:modelValue', list)
@@ -20,6 +26,10 @@ function add() {
   emitList([...props.modelValue, { address: '', default: props.modelValue.length === 0 }])
 }
 function updateAddress(index: number, address: string) {
+  if (placeholderRow.value) {
+    emitList([{ address, default: true }])
+    return
+  }
   emitList(props.modelValue.map((item, i) => (i === index ? { ...item, address } : item)))
 }
 function setDefault(index: number) {
@@ -35,7 +45,7 @@ function remove(index: number) {
 
 <template>
   <div class="multi-address-editor">
-    <div v-for="(item, index) in modelValue" :key="index" class="multi-address-row">
+    <div v-for="(item, index) in rows" :key="index" class="multi-address-row">
       <el-input
         :model-value="item.address"
         :disabled="disabled"
@@ -43,21 +53,22 @@ function remove(index: number) {
         :placeholder="placeholder"
         @update:model-value="(value: string) => updateAddress(index, value)"
       />
-      <el-tag v-if="item.default" type="success" effect="plain" class="multi-address-default"
-        >默认</el-tag
-      >
-      <el-button v-else link type="primary" :disabled="disabled" @click="setDefault(index)"
-        >设为默认</el-button
-      >
-      <el-button
-        link
-        type="danger"
-        :disabled="disabled || modelValue.length <= 1"
-        @click="remove(index)"
-        >删除</el-button
-      >
+      <template v-if="!placeholderRow">
+        <el-tag v-if="item.default" type="success" effect="plain" class="multi-address-default"
+          >默认</el-tag
+        >
+        <el-button v-else link type="primary" :disabled="disabled" @click="setDefault(index)"
+          >设为默认</el-button
+        >
+        <el-button
+          link
+          type="danger"
+          :disabled="disabled || modelValue.length <= 1"
+          @click="remove(index)"
+          >删除</el-button
+        >
+      </template>
     </div>
-    <div v-if="!modelValue.length" class="multi-address-empty">{{ emptyText }}</div>
     <el-button link type="primary" :disabled="disabled" class="multi-address-add" @click="add"
       >+ {{ addText }}</el-button
     >
@@ -82,10 +93,6 @@ function remove(index: number) {
 .multi-address-default,
 .multi-address-row :deep(.el-button) {
   flex: none;
-}
-.multi-address-empty {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
 }
 .multi-address-add {
   align-self: flex-start;

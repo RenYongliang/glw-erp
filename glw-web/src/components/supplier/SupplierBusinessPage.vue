@@ -610,7 +610,6 @@ function productLabel(product: ProductRow) {
             :disabled="saving"
             placeholder="请输入发货地址"
             add-text="添加发货地址"
-            empty-text="暂无发货地址，点击下方按钮添加"
           />
         </el-form-item>
         <el-form-item label="付款方式">
