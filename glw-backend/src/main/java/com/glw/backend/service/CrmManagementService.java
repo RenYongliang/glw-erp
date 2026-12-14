@@ -76,6 +76,7 @@ public class CrmManagementService {
                     .eq(Customer::getId, id).eq(Customer::getVersion, input.getVersion())
                     .set(Customer::getName, name).set(Customer::getShortName, input.getShortName())
                     .set(Customer::getCategory, input.getCategory())
+                    .set(Customer::getProductBackground, input.getProductBackground())
                     .set(Customer::getAddress, input.getAddress())
                     .set(Customer::getDeliveryAddresses, input.getDeliveryAddresses())
                     .set(Customer::getContact, input.getContact())

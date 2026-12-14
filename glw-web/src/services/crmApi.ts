@@ -14,6 +14,7 @@ export interface CustomerRecord {
   landline: string | null
   settleType: string | null
   category: string | null
+  productBackground: string | null
 }
 export interface VisitRecord {
   id: number

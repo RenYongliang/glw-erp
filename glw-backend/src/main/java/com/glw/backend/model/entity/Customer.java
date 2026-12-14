@@ -31,6 +31,10 @@ public class Customer {
     @TableField("category")
     private String category;
 
+    /** 客户产品背景（客户主要产品/行业方向，用于销售跟进参考）。 */
+    @TableField("product_background")
+    private String productBackground;
+
     /** 客户办公地址。 */
     @TableField("address")
     private String address;

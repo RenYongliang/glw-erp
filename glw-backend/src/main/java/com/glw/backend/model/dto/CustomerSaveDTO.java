@@ -8,6 +8,7 @@ public class CustomerSaveDTO {
     @NotBlank @Size(max = 255) private String name;
     @Size(max = 64) private String shortName;
     @Pattern(regexp = "^(潜在客户|成交客户|战略合作)?$") private String category;
+    @Size(max = 2000) private String productBackground;
     @Size(max = 255) private String address;
     @Size(max = 2000) private String deliveryAddresses;
     @Size(max = 32) private String contact;

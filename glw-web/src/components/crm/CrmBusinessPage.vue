@@ -30,7 +30,7 @@ const filtered = computed(() => {
   const query = keyword.value.trim().toLowerCase()
   if (isCustomer.value) return customers.value.filter(row => (!settlement.value || row.settleType === settlement.value)
     && (!category.value || (category.value === 'unclassified' ? !row.category : row.category === category.value))
-    && [row.name, row.shortName, row.category, row.address, row.deliveryAddresses, row.contact, row.contactPhone, row.contacts, row.landline, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
+    && [row.name, row.shortName, row.category, row.productBackground, row.address, row.deliveryAddresses, row.contact, row.contactPhone, row.contacts, row.landline, settlementLabel(row.settleType)].join(' ').toLowerCase().includes(query))
   return visits.value.filter(row => (!filterCustomer.value || row.customerId === filterCustomer.value)
     && (!stage.value || row.stage === stage.value)
     && (!dates.value?.length || (row.visitTime.slice(0, 10) >= dates.value[0]! && row.visitTime.slice(0, 10) <= dates.value[1]!))
@@ -60,7 +60,7 @@ watch(() => props.kind, () => { keyword.value = ''; settlement.value = ''; filte
 
 const editor = ref(false), editingCustomer = ref(false), readonly = ref(false), saving = ref(false)
 const editingId = ref<number>(), version = ref<number>(), form = ref<FormInstance>()
-const customerDraft = ref({ name: '', shortName: '', category: '', address: '', deliveryAddresses: [] as AddressEntry[], contacts: [] as ContactEntry[], landline: '', settleType: '' })
+const customerDraft = ref({ name: '', shortName: '', category: '', productBackground: '', address: '', deliveryAddresses: [] as AddressEntry[], contacts: [] as ContactEntry[], landline: '', settleType: '' })
 const visitDraft = ref({ customerId: undefined as number | undefined, visitTime: '', project: '', originalPartNo: '',
   productId: undefined as number | undefined, demandQuantity: undefined as number | undefined,
   unitPrice: undefined as number | undefined, taxIncluded: 1, progress: '', stage: '初次沟通', detail: '' })
@@ -75,7 +75,8 @@ const rules = computed(() => editingCustomer.value ? {
 })
 function openCustomer(row?: CustomerRecord, read = false) {
   editingCustomer.value = true; readonly.value = read; editingId.value = row?.id; version.value = row?.version
-  customerDraft.value = { name: row?.name || '', shortName: row?.shortName || '', category: row?.category || '', address: row?.address || '',
+  customerDraft.value = { name: row?.name || '', shortName: row?.shortName || '', category: row?.category || '',
+    productBackground: row?.productBackground || '', address: row?.address || '',
     deliveryAddresses: parseAddresses(row?.deliveryAddresses),
     contacts: parseContacts(row?.contacts, row?.contact, row?.contactPhone),
     landline: row?.landline || '', settleType: row?.settleType || '' }
@@ -266,6 +267,7 @@ async function exportRows() {
         <el-form-item label="客户座机"><el-input v-model="customerDraft.landline" maxlength="32" placeholder="如：0755-23283548" /></el-form-item>
         <el-form-item label="结算方式"><el-select v-model="customerDraft.settleType" filterable allow-create default-first-option clearable><el-option v-for="option in settlements" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
         <el-form-item label="联系人" class="crm-full"><MultiContactEditor v-model="customerDraft.contacts" :disabled="readonly || saving" name-placeholder="联系人姓名" phone-placeholder="联系人手机" :phone-maxlength="11" add-text="添加联系人" /></el-form-item>
+        <el-form-item label="客户产品背景" class="crm-full"><el-input v-model="customerDraft.productBackground" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="客户主要使用的产品、行业方向等背景信息" /></el-form-item>
         <el-form-item label="客户办公地址" class="crm-full"><el-input v-model="customerDraft.address" maxlength="255" /></el-form-item>
         <el-form-item label="客户收货地址" class="crm-full"><MultiAddressEditor v-model="customerDraft.deliveryAddresses" :disabled="readonly || saving" placeholder="请输入收货地址" add-text="添加收货地址" /></el-form-item>
       </template>

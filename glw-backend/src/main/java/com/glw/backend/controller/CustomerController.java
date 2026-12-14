@@ -33,10 +33,10 @@ public class CustomerController {
         IPage<Customer> page = customerService.lambdaQuery().orderByAsc(Customer::getId)
                 .page(pageDTO.toPage());
         return ApiResponse.ok(page.convert(customer -> new CustomerOptionVO(customer.getId(),
-                customer.getName(), customer.getShortName(), customer.getAddress(),
-                customer.getDeliveryAddresses(), customer.getContact(), customer.getContactPhone(),
-                customer.getContacts(), customer.getLandline(), customer.getSettleType(),
-                customer.getVersion(), customer.getCategory())));
+                customer.getName(), customer.getShortName(), customer.getProductBackground(),
+                customer.getAddress(), customer.getDeliveryAddresses(), customer.getContact(),
+                customer.getContactPhone(), customer.getContacts(), customer.getLandline(),
+                customer.getSettleType(), customer.getVersion(), customer.getCategory())));
     }
 
     @PostMapping
