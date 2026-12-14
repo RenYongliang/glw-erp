@@ -5,10 +5,11 @@
 --   2. supplier 新增 contacts（联系人列表，JSON 数组）；
 --   3. 已有 contact/contact_phone 回填为第一条联系人，保持列表不空。
 --
--- JSON 结构（数组元素）：
---   [{"contact":"张三","phone":"13800000000"}, {"contact":"李四","phone":"0755-12345678"}]
+-- JSON 结构（数组元素，default 标记默认联系人）：
+--   [{"contact":"张三","phone":"13800000000","default":true},
+--    {"contact":"李四","phone":"0755-12345678","default":false}]
 --
--- 说明：contact / contact_phone 仍保留，作为第一条联系人的快照，
+-- 说明：contact / contact_phone 仍保留，作为默认联系人的快照，
 --       对账单、单据等既有功能不受影响。
 --
 -- 执行前：
@@ -48,11 +49,12 @@ BEGIN
         COMMENT '联系人列表（JSON）' AFTER `contact_phone`;
   END IF;
 
-  -- 3. 回填：已有联系人作为列表第一条
+  -- 3. 回填：已有联系人作为列表第一条，并标记为默认
   UPDATE `customer`
   SET `contacts` = JSON_ARRAY(JSON_OBJECT(
         'contact', COALESCE(`contact`, ''),
-        'phone', COALESCE(`contact_phone`, '')))
+        'phone', COALESCE(`contact_phone`, ''),
+        'default', TRUE))
   WHERE `contacts` IS NULL
     AND ((`contact` IS NOT NULL AND `contact` <> '')
       OR (`contact_phone` IS NOT NULL AND `contact_phone` <> ''));
@@ -60,7 +62,8 @@ BEGIN
   UPDATE `supplier`
   SET `contacts` = JSON_ARRAY(JSON_OBJECT(
         'contact', COALESCE(`contact`, ''),
-        'phone', COALESCE(`contact_phone`, '')))
+        'phone', COALESCE(`contact_phone`, ''),
+        'default', TRUE))
   WHERE `contacts` IS NULL
     AND ((`contact` IS NOT NULL AND `contact` <> '')
       OR (`contact_phone` IS NOT NULL AND `contact_phone` <> ''));

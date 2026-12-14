@@ -23,7 +23,7 @@ const emit = defineEmits<{ 'update:modelValue': [ContactEntry[]] }>()
 
 /** 没有联系人时也展示一个空行，用户可以直接录入第一条。 */
 const rows = computed<ContactEntry[]>(() =>
-  props.modelValue.length ? props.modelValue : [{ contact: '', phone: '' }],
+  props.modelValue.length ? props.modelValue : [{ contact: '', phone: '', default: true }],
 )
 const placeholderRow = computed(() => props.modelValue.length === 0)
 /** 必须把已有联系人填完，才允许继续添加下一条。 */
@@ -38,17 +38,23 @@ function emitList(list: ContactEntry[]) {
 }
 function add() {
   if (!canAdd.value) return
-  emitList([...props.modelValue, { contact: '', phone: '' }])
+  emitList([...props.modelValue, { contact: '', phone: '', default: false }])
 }
-function updateField(index: number, field: keyof ContactEntry, value: string) {
+function updateField(index: number, field: 'contact' | 'phone', value: string) {
   if (placeholderRow.value) {
-    emitList([{ contact: '', phone: '', [field]: value }])
+    emitList([{ contact: '', phone: '', default: true, [field]: value }])
     return
   }
   emitList(props.modelValue.map((item, i) => (i === index ? { ...item, [field]: value } : item)))
 }
+function setDefault(index: number) {
+  emitList(props.modelValue.map((item, i) => ({ ...item, default: i === index })))
+}
 function remove(index: number) {
-  emitList(props.modelValue.filter((_, i) => i !== index))
+  const next = props.modelValue.filter((_, i) => i !== index)
+  const first = next[0]
+  if (first && !next.some((item) => item.default)) next[0] = { ...first, default: true }
+  emitList(next)
 }
 </script>
 
@@ -69,14 +75,21 @@ function remove(index: number) {
         :placeholder="phonePlaceholder"
         @update:model-value="(value: string) => updateField(index, 'phone', value)"
       />
-      <el-button
-        v-if="!placeholderRow"
-        link
-        type="danger"
-        :disabled="disabled"
-        @click="remove(index)"
-        >删除</el-button
-      >
+      <template v-if="!placeholderRow">
+        <el-tag v-if="item.default" type="success" effect="plain" class="multi-contact-default"
+          >默认</el-tag
+        >
+        <el-button v-else link type="primary" :disabled="disabled" @click="setDefault(index)"
+          >设为默认</el-button
+        >
+        <el-button
+          link
+          type="danger"
+          :disabled="disabled || modelValue.length <= 1"
+          @click="remove(index)"
+          >删除</el-button
+        >
+      </template>
     </div>
     <el-button
       link
@@ -105,6 +118,7 @@ function remove(index: number) {
 .multi-contact-row :deep(.el-input) {
   flex: 1;
 }
+.multi-contact-default,
 .multi-contact-row :deep(.el-button) {
   flex: none;
 }
