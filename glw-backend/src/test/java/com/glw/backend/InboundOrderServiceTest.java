@@ -46,7 +46,11 @@ class InboundOrderServiceTest {
         final InboundOrderItemAllocMapper totals = mock(InboundOrderItemAllocMapper.class);
         final DocumentNumberService numbers = mock(DocumentNumberService.class);
         final InboundOrderServiceImpl service = spy(new InboundOrderServiceImpl(items, allocations, totals,
-                orders, purchaseItems, inventory, Mappers.getMapper(InboundOrderConverter.class), mock(ProductMapper.class), numbers,
+                orders, purchaseItems, inventory, Mappers.getMapper(InboundOrderConverter.class), mock(ProductMapper.class),
+                mock(com.glw.backend.mapper.SupplierMapper.class),
+                mock(com.glw.backend.mapper.SupplierBrandMapper.class),
+                mock(com.glw.backend.mapper.SupplierProductMapper.class),
+                numbers,
                 mock(com.glw.backend.service.FinanceOpenItemService.class),
                 mock(com.glw.backend.service.FinanceStatementService.class)));
         final List<InboundOrderItem> savedItems = new ArrayList<>();
