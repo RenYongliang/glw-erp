@@ -45,7 +45,7 @@ async function load() {
   error.value = ''
   try {
     const [customerRows, visitRows, productRows] = await Promise.all([
-      fetchCrmCustomers(), isCustomer.value ? Promise.resolve([]) : fetchCrmVisits(),
+      fetchCrmCustomers(), fetchCrmVisits(),
       isCustomer.value ? Promise.resolve([]) : fetchSalesProducts(),
     ])
     customers.value = customerRows
@@ -81,6 +81,16 @@ function openCustomer(row?: CustomerRecord, read = false) {
     contacts: parseContacts(row?.contacts, row?.contact, row?.contactPhone),
     landline: row?.landline || '', settleType: row?.settleType || '' }
   editor.value = true
+}
+const customerVisits = computed(() =>
+  editingId.value == null ? [] : visits.value
+    .filter((row) => row.customerId === editingId.value)
+    .sort((a, b) => (b.visitTime || '').localeCompare(a.visitTime || '')))
+const visitRecommendedModel = (row: VisitRecord) =>
+  [row.partNo, row.brand, row.packageType].filter(Boolean).join(' · ') || '—'
+const visitQuote = (row: VisitRecord) => {
+  const price = Number(row.unitPrice)
+  return `${Number.isFinite(price) ? price.toFixed(4) : '—'}（${row.taxIncluded === 1 ? '含税' : '未税'}）`
 }
 function openVisit(row?: VisitRecord, read = false, customerId?: number) {
   editingCustomer.value = false; readonly.value = read; editingId.value = row?.id; version.value = row?.version
@@ -258,7 +268,7 @@ async function exportRows() {
     </el-table>
     <footer class="crm-business-pagination"><el-pagination v-model:current-page="page" v-model:page-size="pageSize" :total="filtered.length" :page-sizes="[20, 50, 100]" layout="total, sizes, prev, pager, next" /></footer>
   </section>
-  <el-dialog v-if="editor" :model-value="true" :title="editorTitle" width="820px" top="3vh" class="purchase-dialog crm-business-editor" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving" @close="editor = false">
+  <el-dialog v-if="editor" :model-value="true" :title="editorTitle" :width="editingCustomer ? 'min(1100px, 96vw)' : '820px'" top="3vh" class="purchase-dialog crm-business-editor" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving" @close="editor = false">
     <el-form ref="form" :model="editingCustomer ? customerDraft : visitDraft" :rules="rules" label-position="top" :disabled="readonly || saving" class="crm-business-form">
       <template v-if="editingCustomer">
         <el-form-item label="客户名称" prop="name" class="crm-full"><el-input v-model="customerDraft.name" maxlength="255" /></el-form-item>
@@ -270,6 +280,19 @@ async function exportRows() {
         <el-form-item label="客户产品背景" class="crm-full"><el-input v-model="customerDraft.productBackground" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="客户主要使用的产品、行业方向等背景信息" /></el-form-item>
         <el-form-item label="客户办公地址" class="crm-full"><el-input v-model="customerDraft.address" maxlength="255" /></el-form-item>
         <el-form-item label="客户收货地址" class="crm-full"><MultiAddressEditor v-model="customerDraft.deliveryAddresses" :disabled="readonly || saving" placeholder="请输入收货地址" add-text="添加收货地址" /></el-form-item>
+        <div class="crm-full crm-customer-visits">
+          <h4 class="crm-customer-visits-title">跟进记录</h4>
+          <el-table :data="customerVisits" border size="small" empty-text="暂无跟进记录" max-height="320" class="crm-customer-visits-table">
+            <el-table-column label="拜访时间" width="155"><template #default="{ row }">{{ row.visitTime ? row.visitTime.replace('T', ' ') : '—' }}</template></el-table-column>
+            <el-table-column label="项目应用" min-width="120" show-overflow-tooltip><template #default="{ row }">{{ row.project || '—' }}</template></el-table-column>
+            <el-table-column label="项目用量" width="95" align="right"><template #default="{ row }">{{ row.demandQuantity == null ? '—' : row.demandQuantity.toLocaleString('zh-CN') }}</template></el-table-column>
+            <el-table-column label="原用物料型号" min-width="130" show-overflow-tooltip><template #default="{ row }">{{ row.originalPartNo || '—' }}</template></el-table-column>
+            <el-table-column label="推荐型号" min-width="200" show-overflow-tooltip><template #default="{ row }">{{ visitRecommendedModel(row) }}</template></el-table-column>
+            <el-table-column label="报价" width="125" align="right"><template #default="{ row }">{{ visitQuote(row) }}</template></el-table-column>
+            <el-table-column label="进度" min-width="110" show-overflow-tooltip><template #default="{ row }">{{ row.progress || '—' }}</template></el-table-column>
+            <el-table-column label="详细内容" min-width="220" show-overflow-tooltip><template #default="{ row }">{{ row.detail || '—' }}</template></el-table-column>
+          </el-table>
+        </div>
       </template>
       <template v-else>
         <el-form-item label="客户" prop="customerId"><el-select v-model="visitDraft.customerId" filterable placeholder="选择客户"><el-option v-for="customer in customers" :key="customer.id" :label="customer.name" :value="customer.id" /></el-select></el-form-item>
@@ -348,6 +371,10 @@ async function exportRows() {
 .crm-business-pagination { display: flex; justify-content: flex-end; overflow-x: auto; padding: 12px 0; }
 .crm-business-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
 .crm-full { grid-column: 1 / -1; }
+.crm-customer-visits { margin-top: 2px; }
+.crm-customer-visits-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #303d4e; }
+.crm-customer-visits-table { width: 100%; font-size: 12px; }
+.crm-customer-visits-table :deep(th.el-table__cell) { background: #f5f6fa; }
 @media (max-width: 650px) {
   .crm-business-form { grid-template-columns: minmax(0, 1fr); }
   .crm-business-filters { width: 100%; }
